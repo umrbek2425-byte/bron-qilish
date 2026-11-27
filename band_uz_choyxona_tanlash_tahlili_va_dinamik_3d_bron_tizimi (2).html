@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAND.UZ 3D — Restoran, Choyxona va Kafe Bron Qilish</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Dynamic Environments -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #060911;
+            color: #f8fafc;
+        }
+
+        /* Fullscreen Interactive 3D Canvas */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            pointer-events: none;
+            transition: filter 0.8s ease;
+        }
+
+        /* Dynamic Atmospheric Gradient Layer that morphs with each scene */
+        #dynamic-atmosphere {
+            position: fixed;
+            inset: 0;
+            z-index: -3;
+            pointer-events: none;
+            background: radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.16), transparent 45%),
+                        radial-gradient(circle at 80% 75%, rgba(234, 88, 12, 0.14), transparent 50%),
+                        linear-gradient(160deg, #060911 0%, #0d1322 55%, #070b14 100%);
+            transition: background 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Mouse Spotlight Glow Overlay */
+        #cursor-spotlight {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(650px circle at var(--x, 50%) var(--y, 50%), rgba(245, 158, 11, 0.11), transparent 65%);
+            transition: opacity 0.3s ease;
+        }
+
+        /* Ultra-Modern Glassmorphism */
+        .glass-panel {
+            background: rgba(12, 18, 32, 0.62);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.65);
+        }
+
+        .glass-card {
+            background: rgba(20, 29, 48, 0.52);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.35s ease;
+            transform-style: preserve-3d;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(251, 191, 36, 0.55);
+            box-shadow: 0 20px 45px -10px rgba(245, 158, 11, 0.25);
+            transform: translateY(-4px);
+        }
+
+        /* 3D Perspective Tilt */
+        .tilt-3d {
+            transition: transform 0.15s ease-out;
+            transform-style: preserve-3d;
+        }
+
+        .tilt-3d-inner {
+            transform: translateZ(24px);
+        }
+
+        /* Magnetic Button Shine Effect */
+        .btn-magnetic {
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-magnetic::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -60%;
+            width: 40%;
+            height: 200%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+            transform: rotate(25deg);
+            transition: left 0.65s ease;
+        }
+        .btn-magnetic:hover::after {
+            left: 130%;
+        }
+
+        /* Pulse Urgency */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            50% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); }
+        }
+        .pulse-alert {
+            animation: pulseGlow 2s infinite;
+        }
+
+        /* VIP Ticket Perforated Edge */
+        .ticket-divider {
+            border-top: 2px dashed rgba(251, 191, 36, 0.35);
+            position: relative;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #060911; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-slate-950">
+    <!-- 3D WebGL Background, Dynamic Atmosphere & Cursor Spotlight -->
+    <div id="dynamic-atmosphere"></div>
+    <canvas id="bg-canvas"></canvas>
+    <div id="cursor-spotlight"></div>
+
+    <!-- Live Social Proof Pop-up (Bottom Left) -->
+    <div id="social-proof-toast" class="fixed bottom-5 left-5 z-40 max-w-xs sm:max-w-sm transform translate-y-28 opacity-0 transition-all duration-500 pointer-events-none">
+        <div class="glass-panel px-4 py-3 rounded-2xl border-amber-400/40 flex items-center gap-3 shadow-2xl">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 flex items-center justify-center font-bold shrink-0">
+                <i class="fa-solid fa-fire-flame-curved"></i>
+            </div>
+            <div class="min-w-0">
+                <p id="sp-title" class="text-xs font-bold text-amber-300 truncate">Yangi bron tasdiqlandi!</p>
+                <p id="sp-desc" class="text-[11px] text-slate-200 leading-snug">Azizbek hozirgina "Rayhon Choyxona"dan 6 kishilik kabina band qildi.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Copy / Action Notification Toast (Bottom Right) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-28 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="glass-panel px-5 py-3.5 rounded-2xl border-emerald-400/50 flex items-center gap-3 shadow-2xl">
+            <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <div>
+                <p id="toast-title" class="text-sm font-semibold text-white">Nusxa olindi!</p>
+                <p id="toast-desc" class="text-xs text-slate-300">Matn buferga saqlandi.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sticky Glass Header -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg shadow-amber-500/30">
+                    <i class="fa-solid fa-crown"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-extrabold text-xl tracking-tight text-white">BAND<span class="text-amber-400">.UZ</span></span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">3D</span>
+                    </div>
+                    <p id="nav-subtitle" class="text-[11px] text-slate-400 leading-none">Smart Joy Band Qilish & AI</p>
+                </div>
+            </div>
+
+            <!-- Dynamic 3D Background Scene Controller -->
+            <div class="hidden lg:flex items-center gap-1 bg-slate-950/80 p-1.5 rounded-2xl border border-white/10">
+                <button onclick="toggleAutoCycle()" id="auto-cycle-btn" title="Avtomatik fon almashinuvi" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-rotate fa-spin"></i>
+                    <span id="auto-label">Avto-Fon</span>
+                </button>
+                <button onclick="shuffleBackgroundNow()" id="shuffle-bg-btn" title="Tasodifiy fonni darhol almashtirish" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 flex items-center gap-1 transition">
+                    <i class="fa-solid fa-shuffle"></i>
+                </button>
+                <div class="h-4 w-[1px] bg-white/10 mx-1"></div>
+                <button onclick="set3DTheme('chaikhana', true)" id="theme-btn-chaikhana" class="theme-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">🏮 Choyxona</button>
+                <button onclick="set3DTheme('restaurant', true)" id="theme-btn-restaurant" class="theme-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">✨ Restoran</button>
+                <button onclick="set3DTheme('cafe', true)" id="theme-btn-cafe" class="theme-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">☕ Kafe</button>
+                <button onclick="set3DTheme('terrace', true)" id="theme-btn-terrace" class="theme-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">🌌 Terrasa</button>
+                <button onclick="set3DTheme('vip', true)" id="theme-btn-vip" class="theme-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition">👑 VIP Zal</button>
+            </div>
+
+            <!-- Language Switcher -->
+            <div class="flex items-center gap-2">
+                <div class="flex items-center bg-slate-950/90 p-1 rounded-xl border border-amber-500/30">
+                    <button onclick="changeLanguage('uz')" id="lang-uz" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">UZ</button>
+                    <button onclick="changeLanguage('ru')" id="lang-ru" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">RU</button>
+                    <button onclick="changeLanguage('en')" id="lang-en" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">EN</button>
+                    <button onclick="changeLanguage('tr')" id="lang-tr" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">TR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile 3D Scene Bar -->
+        <div class="flex lg:hidden items-center gap-1.5 px-4 pb-2.5 overflow-x-auto">
+            <button onclick="toggleAutoCycle()" id="m-auto-cycle-btn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+                <i class="fa-solid fa-rotate fa-spin mr-1"></i>Avto
+            </button>
+            <button onclick="shuffleBackgroundNow()" id="m-shuffle-bg-btn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
+                <i class="fa-solid fa-shuffle mr-1"></i>Tasodif
+            </button>
+            <button onclick="set3DTheme('chaikhana', true)" id="m-theme-btn-chaikhana" class="m-theme-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">🏮 Choyxona</button>
+            <button onclick="set3DTheme('restaurant', true)" id="m-theme-btn-restaurant" class="m-theme-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">✨ Restoran</button>
+            <button onclick="set3DTheme('cafe', true)" id="m-theme-btn-cafe" class="m-theme-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">☕ Kafe</button>
+            <button onclick="set3DTheme('terrace', true)" id="m-theme-btn-terrace" class="m-theme-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">🌌 Terrasa</button>
+            <button onclick="set3DTheme('vip', true)" id="m-theme-btn-vip" class="m-theme-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">👑 VIP</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-14">
+
+        <!-- HERO SECTION -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-2">
+            <!-- Left Magnetic Pitch -->
+            <div class="lg:col-span-7 space-y-6">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-red-500 pulse-alert"></span>
+                        <span id="hero-alert-badge">Diqqat! Kechki va dam olish soatlarida joylar tez tugamoqda</span>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span id="active-scene-indicator">Sahna: Oltin Choyxona 3D</span>
+                    </div>
+                </div>
+
+                <h1 id="hero-title" class="font-display text-3xl sm:text-5xl lg:text-[52px] font-extrabold text-white leading-[1.13] tracking-tight">
+                    Eng Sara Restoran, Choyxona va Kafelarda <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">Joyni Oldindan Bron Qiling</span>
+                </h1>
+
+                <p id="hero-desc" class="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
+                    Eshik oldida navbat kutishni unuting! Oilaviy ziyofat, do‘stlar bilan osh yoki muhim biznes uchrashuv uchun eng qulay kabina va stollarni 30 soniyada band qiling.
+                </p>
+
+                <!-- Live Stats Strip -->
+                <div class="grid grid-cols-3 gap-3 max-w-lg pt-1">
+                    <div class="glass-card rounded-2xl p-3 text-center">
+                        <p class="text-xl sm:text-2xl font-extrabold text-amber-400">120+</p>
+                        <p id="stat-1" class="text-[11px] text-slate-400">Hamkor maskanlar</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 text-center">
+                        <p class="text-xl sm:text-2xl font-extrabold text-emerald-400">30 sek</p>
+                        <p id="stat-2" class="text-[11px] text-slate-400">Tezkor bron qilish</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 text-center">
+                        <p id="stat-3" class="text-xl sm:text-2xl font-extrabold text-rose-400">94%</p>
+                        <p id="stat-4" class="text-[11px] text-slate-400">Kechki bandlik</p>
+                    </div>
+                </div>
+
+                <!-- CTA Buttons -->
+                <div class="flex flex-wrap items-center gap-4 pt-2">
+                    <a href="#booking-section" class="btn-magnetic px-7 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-extrabold text-sm sm:text-base shadow-xl shadow-orange-500/25 transition transform hover:-translate-y-0.5 flex items-center gap-2.5">
+                        <i class="fa-solid fa-calendar-check text-lg"></i>
+                        <span id="btn-book-now">Hozir Joy Band Qilish</span>
+                    </a>
+                    <a href="#smm-ads-section" class="px-6 py-4 rounded-2xl glass-card text-white font-semibold text-sm sm:text-base border border-pink-400/35 flex items-center gap-2">
+                        <i class="fa-brands fa-instagram text-pink-400"></i>
+                        <span id="btn-open-smm">Tayyor Reklama Postlari</span>
+                    </a>
+                    <a href="#prompt-studio" class="px-6 py-4 rounded-2xl glass-card text-white font-semibold text-sm sm:text-base border border-amber-400/30 flex items-center gap-2">
+                        <i class="fa-solid fa-robot text-amber-400"></i>
+                        <span id="btn-open-prompts">AI Promptlar Studiyasi</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Right 3D Interactive Scenario & Scarcity Simulator -->
+            <div class="lg:col-span-5">
+                <div id="hero-3d-card" class="tilt-3d glass-panel rounded-3xl p-6 sm:p-7 relative overflow-hidden">
+                    <div class="absolute -top-20 -right-20 w-48 h-48 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                    
+                    <div class="tilt-3d-inner space-y-5">
+                        <div class="flex items-center justify-between">
+                            <span id="sim-header" class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                                <i class="fa-solid fa-bolt"></i> Sharoit va Bandlik Tahlili
+                            </span>
+                            <span id="sim-occupancy-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-500/20 text-red-300 border border-red-500/40">
+                                94% Band
+                            </span>
+                        </div>
+
+                        <!-- 4 Scenarios Selector -->
+                        <div>
+                            <label id="sim-condition-label" class="block text-xs text-slate-400 mb-2">Vaziyat / Sharoitni tanlang:</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="selectCondition('weekend')" id="cond-weekend" class="cond-btn text-left p-2.5 rounded-xl bg-amber-500/20 border border-amber-400 text-xs font-semibold text-white transition">
+                                    🔥 Dam olish kunlari
+                                </button>
+                                <button onclick="selectCondition('family')" id="cond-family" class="cond-btn text-left p-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-xs font-semibold text-slate-300 hover:border-amber-400/50 transition">
+                                    👨‍👩‍👧‍👦 Oilaviy kechki ovqat
+                                </button>
+                                <button onclick="selectCondition('business')" id="cond-business" class="cond-btn text-left p-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-xs font-semibold text-slate-300 hover:border-amber-400/50 transition">
+                                    💼 Biznes uchrashuv
+                                </button>
+                                <button onclick="selectCondition('romantic')" id="cond-romantic" class="cond-btn text-left p-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-xs font-semibold text-slate-300 hover:border-amber-400/50 transition">
+                                    🕯️ Romantik kecha
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Live Scarcity Bar -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-xs">
+                                <span id="sim-bar-label" class="text-slate-300">Bo‘sh joylar qoldig‘i:</span>
+                                <span id="sim-tables-left" class="font-bold text-amber-400">Faqat 2 ta kabina qoldi!</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-white/10">
+                                <div id="sim-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 transition-all duration-500" style="width: 94%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Urgency Countdown Timer -->
+                        <div class="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30">
+                            <span id="timer-label" class="text-xs text-rose-200 font-medium"><i class="fa-regular fa-clock mr-1"></i> Kechki pik soatgacha:</span>
+                            <span id="urgency-timer" class="font-mono text-sm font-extrabold text-rose-300">01:48:25</span>
+                        </div>
+
+                        <!-- Dynamic Recommendation -->
+                        <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-amber-500/25 flex items-start gap-3">
+                            <i class="fa-solid fa-circle-exclamation text-amber-400 mt-0.5"></i>
+                            <p id="sim-advice-text" class="text-xs text-slate-200 leading-relaxed">
+                                Shanba va yakshanba oqshomlarida choyxona kabinalari va restoran zallari 3 soat oldin to‘lib qoladi. Kamida 1 kun oldin bron qilish tavsiya etiladi!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TOP VENUES GALLERY (3D Cards with Instant Pre-fill) -->
+        <section class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Top Maskanlar & Sharoitlar</span>
+                    <h2 id="venues-title" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1">Mashhur Choyxona, Restoran va Kafelar</h2>
+                    <p id="venues-subtitle" class="text-sm text-slate-400 mt-1">Bir bosish bilan o‘zingizga yoqqan maskan va sharoitni tanlab, joy band qiling</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- Venue 1: Chaikhana -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl">🏮</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">2 kabina qoldi</span>
+                        </div>
+                        <div>
+                            <h3 id="v1-name" class="text-lg font-bold text-white">Rayhon Milliy Choyxonasi</h3>
+                            <p id="v1-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">Samovar choyi, devzira osh va isitiladigan shinam oilaviy kabinalar. Kechki soat 18:00 dan keyin joy qolmaydi.</p>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between">
+                        <span class="text-xs text-amber-400 font-bold"><i class="fa-solid fa-star mr-1"></i>4.9 (VIP Kabina)</span>
+                        <button onclick="selectVenuePreset('Rayhon Milliy Choyxonasi', 'Choyxona', 'Alohida kabina', 'chaikhana')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition">
+                            Bron qilish →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Venue 2: Restaurant -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl">🍽️</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">3 stol qoldi</span>
+                        </div>
+                        <div>
+                            <h3 id="v2-name" class="text-lg font-bold text-white">Samarqand Darvoza Restorani</h3>
+                            <p id="v2-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">Jonli musiqa, tug‘ilgan kun va banketlar uchun hashamatli zal. Dam olish kunlari oldindan bron talab etiladi.</p>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between">
+                        <span class="text-xs text-emerald-400 font-bold"><i class="fa-solid fa-star mr-1"></i>4.8 (Jonli Musiqa)</span>
+                        <button onclick="selectVenuePreset('Samarqand Darvoza Restorani', 'Restoran', 'VIP zal', 'restaurant')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition">
+                            Bron qilish →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Venue 3: Cafe -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl">☕</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">4 stol qoldi</span>
+                        </div>
+                        <div>
+                            <h3 id="v3-name" class="text-lg font-bold text-white">Aroma Artisan Kafe</h3>
+                            <p id="v3-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">Biznes uchrashuvlar, nonushta va sokin suhbatlar uchun deraza yonidagi shinam stollar va mualliflik qahvasi.</p>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between">
+                        <span class="text-xs text-sky-400 font-bold"><i class="fa-solid fa-star mr-1"></i>4.9 (Biznes Zona)</span>
+                        <button onclick="selectVenuePreset('Aroma Artisan Kafe', 'Kafe', 'Deraza yonidagi stol', 'cafe')" class="px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs hover:bg-sky-300 transition">
+                            Bron qilish →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Venue 4: Sky Terrace -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center text-2xl">🌌</span>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">Oxirgi 1 stol!</span>
+                        </div>
+                        <div>
+                            <h3 id="v4-name" class="text-lg font-bold text-white">Sky Lounge & Tungi Terrasa</h3>
+                            <p id="v4-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">Tungi shahar manzarasi, romantik kechki ovqat va maxsus tadbirlar uchun panoramali ochiq terrasa.</p>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between">
+                        <span class="text-xs text-purple-400 font-bold"><i class="fa-solid fa-star mr-1"></i>5.0 (Panorama)</span>
+                        <button onclick="selectVenuePreset('Sky Lounge & Tungi Terrasa', 'Restoran', 'Ochiq terrasa', 'terrace')" class="px-3 py-1.5 rounded-xl bg-purple-400 text-slate-950 font-bold text-xs hover:bg-purple-300 transition">
+                            Bron qilish →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHOYXONA DILEMMA SOLVER: YAXSHI, ARZON, TAOMLARI YAXSHIROQ, OMMABOP -->
+        <section id="choyxona-dilemma-section" class="glass-panel rounded-3xl p-6 sm:p-10 space-y-8 border border-amber-400/35 relative overflow-hidden">
+            <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-amber-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div class="space-y-2 max-w-3xl">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                        <i class="fa-solid fa-scale-balanced"></i> <span id="dilemma-badge">Choyxona Tanlash Muammosi Yechimi</span>
+                    </div>
+                    <h2 id="dilemma-title" class="font-display text-2xl sm:text-3xl font-bold text-white">
+                        Qaysi Choyxona Yaxshi, Qaysi Arzon, Qaysi Birining Taomlari Yaxshiroq va Qaysi Biri Ommabop?
+                    </h2>
+                    <p id="dilemma-subtitle" class="text-sm text-slate-300 leading-relaxed">
+                        Mehmonlar eng ko‘p qiynaladigan 4 savolga aniq javob, mezonlar tahlili va kechki payt joy tugab qolmasligi uchun tezkor bron tavsiyasi.
+                    </p>
+                </div>
+
+                <!-- 4 Dilemma Filter Pills -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0">
+                    <button onclick="selectDilemma('best')" id="dil-tab-best" class="dil-tab-btn px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition text-left">
+                        🏆 Qaysi yaxshi?
+                    </button>
+                    <button onclick="selectDilemma('cheap')" id="dil-tab-cheap" class="dil-tab-btn px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900/80 text-slate-300 border border-white/10 hover:border-emerald-400/50 transition text-left">
+                        💸 Qaysi arzon?
+                    </button>
+                    <button onclick="selectDilemma('food')" id="dil-tab-food" class="dil-tab-btn px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900/80 text-slate-300 border border-white/10 hover:border-rose-400/50 transition text-left">
+                        🥘 Taomlari yaxshiroq?
+                    </button>
+                    <button onclick="selectDilemma('popular')" id="dil-tab-popular" class="dil-tab-btn px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900/80 text-slate-300 border border-white/10 hover:border-sky-400/50 transition text-left">
+                        🔥 Qaysi ommabop?
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Dilemma Spotlight + Comparison Matrix -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Left: Detailed Solution Card for Selected Question -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-6 flex flex-col justify-between space-y-5 border border-amber-400/30">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span id="dil-active-tag" class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+                                🏆 Eng Yaxshi Balans
+                            </span>
+                            <span id="dil-active-risk" class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-bold border border-rose-500/30">
+                                Bron shart!
+                            </span>
+                        </div>
+
+                        <h3 id="dil-active-question" class="text-xl font-extrabold text-white leading-snug">
+                            Qaysi choyxona yaxshi? (Xizmat, muhit va qulaylik)
+                        </h3>
+
+                        <p id="dil-active-answer" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            "Yaxshi" choyxona — bu toza kabina, tez xizmat, tutunsiz ventilyatsiya va oilaviy/do‘stona muhit uyg‘unligidir. Reytingi yuqori maskanlarda kechki soat 19:00 da bo‘sh joy qolmaydi.
+                        </p>
+
+                        <div id="dil-checklist" class="space-y-2 pt-1 text-xs text-slate-300">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-2.5">
+                        <button onclick="applyDilemmaToBooking()" class="btn-magnetic flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-calendar-check"></i> <span id="dil-btn-book">Shu Choyxonadan Joy Band Qilish</span>
+                        </button>
+                        <button onclick="copyDilemmaPrompt()" class="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-400/35 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                            <i class="fa-regular fa-copy"></i> <span id="dil-btn-copy">AI Savol</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: 4-Column Choyxona Comparison Grid -->
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- 1. Best Overall -->
+                    <div id="cmp-card-best" class="glass-card rounded-2xl p-4 space-y-2.5 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-amber-400">🏆 ENG YAXSHI (MUHIT & SERVIS)</span>
+                            <span class="text-xs font-bold text-white">★ 4.9</span>
+                        </div>
+                        <p id="cmp-best-venue" class="text-sm font-bold text-white">Bog‘ishamol Choyxonasi</p>
+                        <p id="cmp-best-desc" class="text-xs text-slate-300 leading-relaxed">Shinam kabinalar, odobli ofitsiantlar va sokin muhit. Oilaviy va mehmon kutish uchun eng muvozanatli tanlov.</p>
+                        <div class="flex items-center justify-between pt-1 text-[11px]">
+                            <span id="cmp-best-price" class="text-emerald-300 font-semibold">O‘rtacha chek: 95 000 so‘m</span>
+                            <button onclick="selectVenuePreset('Bog‘ishamol Choyxonasi', 'Choyxona', 'Alohida kabina', 'chaikhana')" class="text-amber-400 hover:underline font-bold">Bron →</button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Cheapest / Best Value -->
+                    <div id="cmp-card-cheap" class="glass-card rounded-2xl p-4 space-y-2.5 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-emerald-400">💸 ENG ARZON (HAMYONBOP)</span>
+                            <span class="text-xs font-bold text-emerald-300">💰 Ekonom</span>
+                        </div>
+                        <p id="cmp-cheap-venue" class="text-sm font-bold text-white">Do‘stlik Xalq Choyxonasi</p>
+                        <p id="cmp-cheap-desc" class="text-xs text-slate-300 leading-relaxed">Katta porsiyalar, ortiqcha ustamasiz narxlar va do‘stlar bilan tez-tez o‘tirish uchun eng tejamkor variant.</p>
+                        <div class="flex items-center justify-between pt-1 text-[11px]">
+                            <span id="cmp-cheap-price" class="text-emerald-300 font-semibold">O‘rtacha chek: 55 000 so‘m</span>
+                            <button onclick="selectVenuePreset('Do‘stlik Xalq Choyxonasi', 'Choyxona', 'Ochiq terrasa', 'chaikhana')" class="text-emerald-400 hover:underline font-bold">Bron →</button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Best Food -->
+                    <div id="cmp-card-food" class="glass-card rounded-2xl p-4 space-y-2.5 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-rose-400">🥘 TAOMLARI YAXSHIROQ (OSH & KABOB)</span>
+                            <span class="text-xs font-bold text-rose-300">👨‍🍳 Master</span>
+                        </div>
+                        <p id="cmp-food-venue" class="text-sm font-bold text-white">Qozon & Cho‘g‘ Choyxonasi</p>
+                        <p id="cmp-food-desc" class="text-xs text-slate-300 leading-relaxed">Cho‘g‘da pishgan jiz-biz, barra kabob va maxsus damlangan osh. Taom sifati bo‘yicha gurmanlar tanlovi.</p>
+                        <div class="flex items-center justify-between pt-1 text-[11px]">
+                            <span id="cmp-food-price" class="text-amber-300 font-semibold">O‘rtacha chek: 115 000 so‘m</span>
+                            <button onclick="selectVenuePreset('Qozon & Cho‘g‘ Choyxonasi', 'Choyxona', 'Alohida kabina', 'vip')" class="text-rose-400 hover:underline font-bold">Bron →</button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Most Popular -->
+                    <div id="cmp-card-popular" class="glass-card rounded-2xl p-4 space-y-2.5 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-sky-400">🔥 ENG OMMABOP (KO‘P TASHRIF)</span>
+                            <span class="text-xs font-bold text-red-400">97% Band</span>
+                        </div>
+                        <p id="cmp-popular-venue" class="text-sm font-bold text-white">Registon Fayz Choyxonasi</p>
+                        <p id="cmp-popular-desc" class="text-xs text-slate-300 leading-relaxed">Eng gavjum va mashhur maskan. Kechki payt va dam olish kunlari bron qilmasangiz joy topish qiyin.</p>
+                        <div class="flex items-center justify-between pt-1 text-[11px]">
+                            <span id="cmp-popular-price" class="text-sky-300 font-semibold">O‘rtacha chek: 105 000 so‘m</span>
+                            <button onclick="selectVenuePreset('Registon Fayz Choyxonasi', 'Choyxona', 'VIP zal', 'terrace')" class="text-sky-400 hover:underline font-bold">Bron →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RESERVATION BUILDER & VIP DIGITAL TICKET -->
+        <section id="booking-section" class="glass-panel rounded-3xl p-6 sm:p-10">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Left: Interactive Form -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">30 Soniyada Kafolatlangan Joy</span>
+                        <h2 id="book-title" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1">Joyni Oldindan Band Qilish</h2>
+                        <p id="book-subtitle" class="text-sm text-slate-400 mt-1">Ma'lumotlarni kiriting — tizim sizga VIP raqamli chipta va ma'muriyatga yuborish uchun tayyor xabar yaratadi.</p>
+                    </div>
+
+                    <form id="reservation-form" onsubmit="handleBooking(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Venue Name -->
+                        <div class="sm:col-span-2">
+                            <label id="lbl-venue-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Maskan nomi (ixtiyoriy)</label>
+                            <input type="text" id="inp-venue-name" value="Rayhon Milliy Choyxonasi" oninput="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none">
+                        </div>
+
+                        <!-- Venue Type -->
+                        <div>
+                            <label id="lbl-venue" class="block text-xs font-semibold text-slate-300 mb-1.5">Muassasa turi</label>
+                            <select id="inp-venue" onchange="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none">
+                                <option value="Choyxona">🏮 Choyxona (Kabina / So‘ri)</option>
+                                <option value="Restoran">🍽️ Restoran (Asosiy zal / VIP)</option>
+                                <option value="Kafe">☕ Kafe (Terrasa / Zal)</option>
+                            </select>
+                        </div>
+
+                        <!-- City / District -->
+                        <div>
+                            <label id="lbl-city" class="block text-xs font-semibold text-slate-300 mb-1.5">Shahar yoki tuman</label>
+                            <input type="text" id="inp-city" value="Toshkent, Chilonzor" oninput="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none" required>
+                        </div>
+
+                        <!-- Date -->
+                        <div>
+                            <label id="lbl-date" class="block text-xs font-semibold text-slate-300 mb-1.5">Sana</label>
+                            <input type="date" id="inp-date" onchange="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none" required>
+                        </div>
+
+                        <!-- Time -->
+                        <div>
+                            <label id="lbl-time" class="block text-xs font-semibold text-slate-300 mb-1.5">Vaqt</label>
+                            <input type="time" id="inp-time" value="19:30" onchange="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none" required>
+                        </div>
+
+                        <!-- Guests -->
+                        <div>
+                            <label id="lbl-guests" class="block text-xs font-semibold text-slate-300 mb-1.5">Mehmonlar soni</label>
+                            <input type="number" id="inp-guests" min="1" max="50" value="6" oninput="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none" required>
+                        </div>
+
+                        <!-- Seating Preference -->
+                        <div>
+                            <label id="lbl-seat" class="block text-xs font-semibold text-slate-300 mb-1.5">Joy turi (Sharoit)</label>
+                            <select id="inp-seat" onchange="updateLiveBookingPreview()" class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border border-white/15 text-white text-sm focus:border-amber-400 focus:outline-none">
+                                <option value="Alohida kabina">Alohida kabina (Oilaviy/Do‘stlar)</option>
+                                <option value="Deraza yonidagi stol">Deraza yonidagi stol</option>
+                                <option value="Ochiq terrasa">Ochiq terrasa / So‘ri</option>
+                                <option value="VIP zal">VIP zal (Tadbir uchun)</option>
+                            </select>
+                        </div>
+
+                        <div class="sm:col-span-2 pt-2">
+                            <button type="submit" class="btn-magnetic w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-extrabold text-sm sm:text-base shadow-xl shadow-amber-500/20 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-ticket"></i>
+                                <span id="btn-submit-book">Joyni Band Qilish va VIP Chipta Olish</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Right: VIP Digital Ticket & Message Box -->
+                <div class="lg:col-span-5 flex flex-col justify-between bg-slate-950/85 rounded-3xl p-6 border border-amber-500/35 space-y-5 relative overflow-hidden">
+                    <!-- Ticket Header -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span id="preview-badge" class="text-xs font-extrabold text-amber-400 uppercase tracking-wider">
+                                <i class="fa-solid fa-crown mr-1"></i> VIP Raqamli Bron Chiptasi
+                            </span>
+                            <span id="ticket-code-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-mono text-xs font-bold border border-amber-400/30">
+                                #BND-8492
+                            </span>
+                        </div>
+
+                        <!-- Visual Ticket Summary -->
+                        <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-white/10 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span id="ticket-venue-display" class="font-bold text-white text-sm truncate">Rayhon Milliy Choyxonasi</span>
+                                <span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Kafolatlangan</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-xs pt-1">
+                                <div class="bg-white/5 p-2 rounded-lg">
+                                    <span class="text-[10px] text-slate-400 block">Sana</span>
+                                    <strong id="ticket-date-display" class="text-slate-100">2026-11-28</strong>
+                                </div>
+                                <div class="bg-white/5 p-2 rounded-lg">
+                                    <span class="text-[10px] text-slate-400 block">Vaqt</span>
+                                    <strong id="ticket-time-display" class="text-amber-400">19:30</strong>
+                                </div>
+                                <div class="bg-white/5 p-2 rounded-lg">
+                                    <span class="text-[10px] text-slate-400 block">Mehmonlar</span>
+                                    <strong id="ticket-guests-display" class="text-slate-100">6 kishi</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ticket-divider pt-4 space-y-2">
+                        <p id="preview-help" class="text-xs text-slate-400">
+                            Ma'muriyatga Telegram/WhatsApp orqali yuborish uchun tayyor xabar:
+                        </p>
+                        <div id="generated-booking-msg" class="p-3.5 rounded-xl bg-slate-900/90 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed select-all">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <button onclick="copyTextById('generated-booking-msg')" class="w-full py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-400/40 font-bold text-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-regular fa-copy"></i>
+                            <span id="btn-copy-booking">Bron Xabarini Nusxalash</span>
+                        </button>
+                        <div id="booking-confirmed-banner" class="hidden p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs text-center font-semibold">
+                            🎉 Chipta tasdiqlandi va xabar nusxalandi!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE MAP & LOCATION HUB -->
+        <section id="map-location-section" class="glass-panel rounded-3xl p-6 sm:p-10 space-y-6 border border-sky-400/30 relative overflow-hidden">
+            <div class="absolute -top-24 -right-24 w-72 h-72 bg-sky-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">
+                        <i class="fa-solid fa-map-location-dot"></i> <span id="map-badge">Interaktiv Xarita & Lokatsiya</span>
+                    </div>
+                    <h2 id="map-title" class="font-display text-2xl sm:text-3xl font-bold text-white">
+                        Maskanlar Xaritasi va Yaqin Lokatsiyani Topish
+                    </h2>
+                    <p id="map-subtitle" class="text-sm text-slate-300 max-w-2xl">
+                        Lokatsiyangizni aniqlang yoki xaritadagi nuqtalardan birini tanlab, manzilni bron formasi va SMM reklama matnlariga avtomatik joylang.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="detectUserLocation()" class="btn-magnetic px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-500 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 transition">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                        <span id="btn-detect-loc">Lokatsiyamni Aniqlash</span>
+                    </button>
+                    <button onclick="copyCurrentLocationInfo()" class="px-4 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-sky-400/35 font-bold text-xs sm:text-sm flex items-center gap-2 transition">
+                        <i class="fa-regular fa-copy"></i>
+                        <span id="btn-copy-loc">Lokatsiyani Nusxalash</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Left: Interactive SVG Vector Map with Clickable Pins -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-4 sm:p-5 border border-white/10 flex flex-col justify-between space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="map-active-zone-label" class="font-bold text-sky-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-radar text-emerald-400 animate-pulse"></i>
+                            <span id="map-status-text">Xarita faol • Maskan nuqtasini bosing</span>
+                        </span>
+                        <span id="map-coords-text" class="font-mono text-[11px] text-amber-300 bg-slate-950/80 px-2.5 py-1 rounded-lg border border-white/10">
+                            41.2856° N, 69.2034° E
+                        </span>
+                    </div>
+
+                    <div class="relative w-full h-64 sm:h-72 rounded-2xl overflow-hidden bg-slate-950 border border-sky-500/25">
+                        <svg id="interactive-venue-map" viewBox="0 0 640 340" class="w-full h-full select-none">
+                            <defs>
+                                <radialGradient id="mapGlow" cx="50%" cy="50%" r="60%">
+                                    <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/>
+                                    <stop offset="100%" stop-color="#020617" stop-opacity="0.95"/>
+                                </radialGradient>
+                                <pattern id="mapGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="1"/>
+                                </pattern>
+                            </defs>
+
+                            <!-- Base Grid & Glow -->
+                            <rect width="640" height="340" fill="url(#mapGlow)"/>
+                            <rect width="640" height="340" fill="url(#mapGrid)"/>
+
+                            <!-- Ring Roads / Avenues -->
+                            <path d="M 30 70 Q 320 45 610 85" fill="none" stroke="rgba(251,191,36,0.25)" stroke-width="3" stroke-dasharray="6 5"/>
+                            <path d="M 40 265 Q 320 295 600 245" fill="none" stroke="rgba(56,189,248,0.25)" stroke-width="3"/>
+                            <path d="M 160 20 L 210 320" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="2.5"/>
+                            <path d="M 445 25 L 395 320" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="2.5"/>
+                            <circle cx="320" cy="170" r="95" fill="none" stroke="rgba(245,158,11,0.14)" stroke-width="1.5"/>
+                            <circle cx="320" cy="170" r="150" fill="none" stroke="rgba(56,189,248,0.12)" stroke-width="1.5" stroke-dasharray="4 6"/>
+
+                            <!-- User Detected Location Marker (Hidden until GPS/Location triggered) -->
+                            <g id="user-location-pin" class="hidden" transform="translate(320, 170)">
+                                <circle r="18" fill="rgba(16,185,129,0.22)">
+                                    <animate attributeName="r" values="10;24;10" dur="2.2s" repeatCount="indefinite"/>
+                                    <animate attributeName="opacity" values="0.8;0.1;0.8" dur="2.2s" repeatCount="indefinite"/>
+                                </circle>
+                                <circle r="6" fill="#10b981" stroke="#ffffff" stroke-width="2"/>
+                                <text y="-14" text-anchor="middle" fill="#6ee7b7" font-size="10" font-weight="bold">SIZ</text>
+                            </g>
+
+                            <!-- Pin 1: Rayhon Milliy Choyxonasi -->
+                            <g onclick="focusMapSpot(0)" class="cursor-pointer group" transform="translate(145, 110)">
+                                <circle id="pin-ring-0" r="16" fill="rgba(245,158,11,0.28)"/>
+                                <circle r="8" fill="#f59e0b" stroke="#0f172a" stroke-width="2"/>
+                                <text y="-15" text-anchor="middle" fill="#fcd34d" font-size="11" font-weight="bold">🏮 Rayhon</text>
+                            </g>
+
+                            <!-- Pin 2: Samarqand Darvoza Restorani -->
+                            <g onclick="focusMapSpot(1)" class="cursor-pointer group" transform="translate(475, 95)">
+                                <circle id="pin-ring-1" r="14" fill="rgba(16,185,129,0.22)"/>
+                                <circle r="8" fill="#10b981" stroke="#0f172a" stroke-width="2"/>
+                                <text y="-15" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="bold">🍽️ Samarqand</text>
+                            </g>
+
+                            <!-- Pin 3: Aroma Artisan Kafe -->
+                            <g onclick="focusMapSpot(2)" class="cursor-pointer group" transform="translate(220, 235)">
+                                <circle id="pin-ring-2" r="14" fill="rgba(56,189,248,0.22)"/>
+                                <circle r="8" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+                                <text y="22" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="bold">☕ Aroma</text>
+                            </g>
+
+                            <!-- Pin 4: Sky Lounge Terrasa -->
+                            <g onclick="focusMapSpot(3)" class="cursor-pointer group" transform="translate(465, 225)">
+                                <circle id="pin-ring-3" r="14" fill="rgba(192,132,252,0.22)"/>
+                                <circle r="8" fill="#c084fc" stroke="#0f172a" stroke-width="2"/>
+                                <text y="22" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="bold">🌌 Sky Lounge</text>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Right: Location Details & Quick Actions -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 border border-sky-400/25 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span id="loc-spot-badge" class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+                                📍 Tanlangan Lokatsiya
+                            </span>
+                            <span id="loc-spot-dist" class="text-xs font-bold text-emerald-300">~1.4 km</span>
+                        </div>
+
+                        <h3 id="loc-spot-name" class="text-lg font-extrabold text-white">Rayhon Milliy Choyxonasi</h3>
+                        <p id="loc-spot-address" class="text-xs text-slate-300 leading-relaxed">
+                            Toshkent sh., Chilonzor tumani, Bunyodkor shoh ko‘chasi, 18-uy (Mo‘ljal: Chilonzor metro bekati)
+                        </p>
+
+                        <div id="user-gps-box" class="p-3 rounded-2xl bg-slate-950/80 border border-white/10 text-xs text-slate-300 space-y-1">
+                            <span id="gps-status-label" class="text-[11px] font-semibold text-sky-300 block">Sizning joriy lokatsiyangiz:</span>
+                            <p id="gps-result-text" class="font-medium text-white">Toshkent markazi (Boshlang‘ich nuqta)</p>
+                        </div>
+
+                        <!-- Quick District Presets -->
+                        <div>
+                            <span id="district-presets-label" class="block text-[11px] text-slate-400 mb-2">Tezkor tuman / hududlar:</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button onclick="focusMapSpot(0)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-white/10 text-[11px] text-amber-300 font-semibold transition">Chilonzor</button>
+                                <button onclick="focusMapSpot(1)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-500/20 border border-white/10 text-[11px] text-emerald-300 font-semibold transition">Yunusobod</button>
+                                <button onclick="focusMapSpot(2)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-sky-500/20 border border-white/10 text-[11px] text-sky-300 font-semibold transition">Mirobod</button>
+                                <button onclick="focusMapSpot(3)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-purple-500/20 border border-white/10 text-[11px] text-purple-300 font-semibold transition">Tashkent City</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="applySelectedSpotToBookingAndAd()" class="btn-magnetic w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-location-arrow"></i>
+                        <span id="btn-use-loc">Shu Lokatsiyani Bron va SMM ga Qo‘shish</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEDICATED SMM ADVERTISING COPY SECTION (Instagram / Telegram / Stories) -->
+        <section id="smm-ads-section" class="glass-panel rounded-3xl p-6 sm:p-10 space-y-8 border border-pink-500/25">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div class="space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-pink-500/20 to-amber-500/20 border border-pink-400/30 text-pink-300 text-xs font-bold">
+                        <i class="fa-brands fa-instagram"></i> <i class="fa-brands fa-telegram"></i> <span id="smm-badge">Instagram & Telegram SMM</span>
+                    </div>
+                    <h2 id="smm-section-title" class="font-display text-2xl sm:text-3xl font-bold text-white">Tayyor Reklama Postlari (SMM)</h2>
+                    <p id="smm-section-subtitle" class="text-sm text-slate-300 max-w-2xl">
+                        Telefon raqamingiz va Telegram manzilingizni kiriting — barcha 3 xil reklama matni jonli ravishda yangilanadi. Bir tugma bilan nusxalab ijtimoiy tarmoqlarga joylang!
+                    </p>
+                </div>
+
+                <!-- Real-Time Customization Inputs for Ad Copy -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/80 p-3.5 rounded-2xl border border-white/10 w-full lg:w-auto">
+                    <div>
+                        <label id="lbl-ad-phone" class="block text-[11px] font-semibold text-amber-300 mb-1">📞 Telefon raqam</label>
+                        <input type="text" id="ad-phone-input" value="+998 (90) 123-45-67" oninput="updateAdTexts()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs focus:border-amber-400 focus:outline-none">
+                    </div>
+                    <div>
+                        <label id="lbl-ad-tg" class="block text-[11px] font-semibold text-sky-300 mb-1">📩 Telegram / Direct</label>
+                        <input type="text" id="ad-tg-input" value="@band_uz_admin" oninput="updateAdTexts()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs focus:border-sky-400 focus:outline-none">
+                    </div>
+                    <div>
+                        <label id="lbl-ad-addr" class="block text-[11px] font-semibold text-emerald-300 mb-1">📍 Manzil (Choyxona)</label>
+                        <input type="text" id="ad-addr-input" value="Toshkent, Chilonzor 5-kvartal" oninput="updateAdTexts()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs focus:border-emerald-400 focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Live Social Media Preview Cards -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Card 1: Universal (Restaurant, Chaikhana & Cafe) -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4 border border-amber-400/25">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 p-0.5">
+                                    <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-xs">🍽️</div>
+                                </div>
+                                <div>
+                                    <p id="ad1-card-title" class="text-xs font-bold text-white">1. Universal (Restoran & Kafe)</p>
+                                    <p class="text-[10px] text-slate-400">Instagram Post • Telegram</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">Samimiy</span>
+                        </div>
+
+                        <div id="ad-copy-1" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-[13px] text-slate-200 leading-relaxed whitespace-pre-line select-all"></div>
+                    </div>
+
+                    <button onclick="copyTextById('ad-copy-1')" class="btn-magnetic w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Card 2: Chaikhana & Traditional Cuisine -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4 border border-emerald-400/25">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 p-0.5">
+                                    <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-xs">🥘</div>
+                                </div>
+                                <div>
+                                    <p id="ad2-card-title" class="text-xs font-bold text-white">2. Choyxona va Milliy Taomlar</p>
+                                    <p class="text-[10px] text-slate-400">Telegram Kanal • Guruhlar</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Mehmondo‘st</span>
+                        </div>
+
+                        <div id="ad-copy-2" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-[13px] text-slate-200 leading-relaxed whitespace-pre-line select-all"></div>
+                    </div>
+
+                    <button onclick="copyTextById('ad-copy-2')" class="btn-magnetic w-full py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Card 3: Instagram Stories & Short Alert -->
+                <div class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4 border border-pink-400/25">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 p-0.5">
+                                    <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-xs">🥂</div>
+                                </div>
+                                <div>
+                                    <p id="ad3-card-title" class="text-xs font-bold text-white">3. Instagram Stories / Qisqa</p>
+                                    <p class="text-[10px] text-slate-400">Reels • Stories • Status</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-pink-500/20 text-pink-300 text-[10px] font-bold">Tezkor CTA</span>
+                        </div>
+
+                        <div id="ad-copy-3" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-[13px] text-slate-200 leading-relaxed whitespace-pre-line select-all"></div>
+                    </div>
+
+                    <button onclick="copyTextById('ad-copy-3')" class="btn-magnetic w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- AI PROMPT & READY SMM STUDIO (Interactive Tabs across 4 Languages) -->
+        <section id="prompt-studio" class="space-y-6">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 text-xs font-bold mb-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Prompt & SMM Studio
+                    </div>
+                    <h2 id="studio-title" class="font-display text-2xl sm:text-3xl font-bold text-white">Tayyor AI Promptlar & Reklama Matnlari</h2>
+                    <p id="studio-subtitle" class="text-sm text-slate-400 mt-1">Kerakli bo‘limni tanlang va tanlangan tilga (UZ, RU, EN, TR) mos matnlarni bir tugma bilan nusxalang.</p>
+                </div>
+
+                <!-- Interactive Studio Tabs -->
+                <div class="flex items-center gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl border border-amber-500/30 self-start md:self-auto">
+                    <button onclick="switchStudioTab('prompts')" id="tab-btn-prompts" class="studio-tab-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-robot"></i> <span id="tab-prompts-label">AI Promptlar (4)</span>
+                    </button>
+                    <button onclick="switchStudioTab('smm')" id="tab-btn-smm" class="studio-tab-btn px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                        <i class="fa-brands fa-instagram"></i> <span id="tab-smm-label">Tayyor SMM Postlar (3)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 1: AI Prompts Grid -->
+            <div id="studio-panel-prompts" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Prompt 1 -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg bg-pink-500/20 text-pink-300 text-xs font-bold"><i class="fa-brands fa-instagram mr-1"></i> SMM & Reklama Posti</span>
+                            <span class="text-xs text-slate-400">ChatGPT / Gemini</span>
+                        </div>
+                        <h3 id="p1-title" class="text-lg font-bold text-white">Mijozlarni oldindan bron qilishga undovchi post</h3>
+                        <div id="prompt-text-1" class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+                    <button onclick="copyTextById('prompt-text-1')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-label">Promptni Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Prompt 2 -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold"><i class="fa-solid fa-bell mr-1"></i> Ilova & Telegram-bot UX</span>
+                            <span class="text-xs text-slate-400">Push Notification</span>
+                        </div>
+                        <h3 id="p2-title" class="text-lg font-bold text-white">Joylar tugayotgani haqida tezkor ogohlantirish</h3>
+                        <div id="prompt-text-2" class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+                    <button onclick="copyTextById('prompt-text-2')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-label">Promptni Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Prompt 3 -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"><i class="fa-solid fa-user-check mr-1"></i> Mijoz Nomidan Xabar</span>
+                            <span class="text-xs text-slate-400">Ma'muriyatga yozish</span>
+                        </div>
+                        <h3 id="p3-title" class="text-lg font-bold text-white">Kabina yoki stol band qilish uchun rasmiy so‘rov</h3>
+                        <div id="prompt-text-3" class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+                    <button onclick="copyTextById('prompt-text-3')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-label">Promptni Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Prompt 4 -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg bg-purple-500/20 text-purple-300 text-xs font-bold"><i class="fa-solid fa-image mr-1"></i> 3D Banner & Dizayn</span>
+                            <span class="text-xs text-slate-400">Midjourney / DALL-E 3</span>
+                        </div>
+                        <h3 id="p4-title" class="text-lg font-bold text-white">"RESERVED" yozuvli 3D reklama posteri</h3>
+                        <div id="prompt-text-4" class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+                    <button onclick="copyTextById('prompt-text-4')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-label">Promptni Nusxalash</span>
+                    </button>
+                </div>
+
+                <!-- Prompt 5: Choyxona Dilemma Solver Prompt -->
+                <div class="md:col-span-2 glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border border-amber-400/30">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold"><i class="fa-solid fa-scale-balanced mr-1"></i> Choyxona Tanlash Tahlili (Yaxshi / Arzon / Taom / Ommabop)</span>
+                            <span class="text-xs text-amber-300 font-semibold">ChatGPT / Gemini</span>
+                        </div>
+                        <h3 id="p5-title" class="text-lg font-bold text-white">Qaysi choyxona yaxshi, arzon, taomlari mazali va ommabop ekanini solishtirish prompti</h3>
+                        <div id="prompt-text-5" class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+                    <button onclick="copyTextById('prompt-text-5')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-label">Promptni Nusxalash</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 2: Ready SMM Ad Copies inside Studio -->
+            <div id="studio-panel-smm" class="hidden grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border border-amber-400/25">
+                    <div class="space-y-3">
+                        <span class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">🍽️ Universal (Restoran & Kafe)</span>
+                        <div id="studio-smm-1" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                    <button onclick="copyTextById('studio-smm-1')" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border border-emerald-400/25">
+                    <div class="space-y-3">
+                        <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">🥘 Choyxona va Milliy Taomlar</span>
+                        <div id="studio-smm-2" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                    <button onclick="copyTextById('studio-smm-2')" class="w-full py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 border border-emerald-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border border-pink-400/25">
+                    <div class="space-y-3">
+                        <span class="px-3 py-1 rounded-lg bg-pink-500/20 text-pink-300 text-xs font-bold">🥂 Instagram Stories / Qisqa</span>
+                        <div id="studio-smm-3" class="p-4 rounded-2xl bg-slate-950/85 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                    <button onclick="copyTextById('studio-smm-3')" class="w-full py-2.5 rounded-xl bg-pink-500/15 hover:bg-pink-500 hover:text-white text-pink-300 border border-pink-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i> <span class="copy-ad-label">Reklama Matnini Nusxalash</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 mt-16 py-8 glass-panel">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-white">BAND<span class="text-amber-400">.UZ</span></span>
+                <span>•</span>
+                <span id="footer-text">Restoran, Choyxona va Kafelarda joylarni oldindan bron qilish tizimi</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <span>UZ • RU • EN • TR</span>
+                <span class="text-amber-400">Dynamic 3D WebGL Engine</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Main Script -->
+    <script>
+        // ==========================================
+        // 1. MULTI-LANGUAGE DATA (UZ, RU, EN, TR)
+        // ==========================================
+        let currentLang = 'uz';
+        let currentCondition = 'weekend';
+        let currentDilemma = 'best';
+
+        const sceneNamesI18n = {
+            uz: {
+                chaikhana: "Sahna: Oltin Choyxona 3D",
+                restaurant: "Sahna: Luxury Restoran 3D",
+                cafe: "Sahna: Artisan Kafe 3D",
+                terrace: "Sahna: Tungi Terrasa 3D",
+                vip: "Sahna: VIP Tantana 3D"
+            },
+            ru: {
+                chaikhana: "Сцена: Золотая Чайхана 3D",
+                restaurant: "Сцена: Люкс Ресторан 3D",
+                cafe: "Сцена: Артизан Кафе 3D",
+                terrace: "Сцена: Ночная Терраса 3D",
+                vip: "Сцена: VIP Зал 3D"
+            },
+            en: {
+                chaikhana: "Scene: Golden Chaikhana 3D",
+                restaurant: "Scene: Luxury Restaurant 3D",
+                cafe: "Scene: Artisan Cafe 3D",
+                terrace: "Scene: Night Terrace 3D",
+                vip: "Scene: VIP Royal Hall 3D"
+            },
+            tr: {
+                chaikhana: "Sahne: Altın Çayhane 3D",
+                restaurant: "Sahne: Lüks Restoran 3D",
+                cafe: "Sahne: Artisan Kafe 3D",
+                terrace: "Sahne: Gece Terası 3D",
+                vip: "Sahne: VIP Salon 3D"
+            }
+        };
+
+        const sceneAtmospheres = {
+            chaikhana: "radial-gradient(circle at 22% 20%, rgba(245, 158, 11, 0.22), transparent 48%), radial-gradient(circle at 80% 78%, rgba(217, 119, 6, 0.16), transparent 52%), linear-gradient(160deg, #090705 0%, #171009 55%, #080604 100%)",
+            restaurant: "radial-gradient(circle at 75% 22%, rgba(16, 185, 129, 0.18), transparent 46%), radial-gradient(circle at 25% 80%, rgba(251, 191, 36, 0.14), transparent 50%), linear-gradient(160deg, #050b09 0%, #0b1915 55%, #050a08 100%)",
+            cafe: "radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.18), transparent 46%), radial-gradient(circle at 78% 75%, rgba(180, 83, 9, 0.16), transparent 50%), linear-gradient(160deg, #060a12 0%, #101726 55%, #060911 100%)",
+            terrace: "radial-gradient(circle at 65% 18%, rgba(168, 85, 247, 0.2), transparent 48%), radial-gradient(circle at 20% 75%, rgba(59, 130, 246, 0.15), transparent 52%), linear-gradient(160deg, #070612 0%, #110d24 55%, #06050e 100%)",
+            vip: "radial-gradient(circle at 50% 20%, rgba(244, 63, 94, 0.2), transparent 48%), radial-gradient(circle at 80% 75%, rgba(251, 191, 36, 0.18), transparent 52%), linear-gradient(160deg, #0d0508 0%, #1d0a12 55%, #090406 100%)"
+        };
+
+        const i18n = {
+            uz: {
+                navSubtitle: "Smart Joy Band Qilish & AI",
+                autoLabel: "Avto-Fon",
+                heroAlert: "Diqqat! Kechki va dam olish soatlarida joylar tez tugamoqda",
+                heroTitle: `Eng Sara Restoran, Choyxona va Kafelarda <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">Joyni Oldindan Bron Qiling</span>`,
+                heroDesc: "Eshik oldida navbat kutishni unuting! Oilaviy ziyofat, do‘stlar bilan osh yoki muhim biznes uchrashuv uchun eng qulay kabina va stollarni 30 soniyada band qiling.",
+                stat1: "Hamkor maskanlar",
+                stat2: "Tezkor bron qilish",
+                stat4: "Kechki bandlik",
+                btnBookNow: "Hozir Joy Band Qilish",
+                btnOpenSmm: "Tayyor Reklama Postlari",
+                btnOpenPrompts: "AI Promptlar Studiyasi",
+                mapBadge: "Interaktiv Xarita & Lokatsiya",
+                mapTitle: "Maskanlar Xaritasi va Yaqin Lokatsiyani Topish",
+                mapSubtitle: "Lokatsiyangizni aniqlang yoki xaritadagi nuqtalardan birini tanlab, manzilni bron formasi va SMM reklama matnlariga avtomatik joylang.",
+                btnDetectLoc: "Lokatsiyamni Aniqlash",
+                btnCopyLoc: "Lokatsiyani Nusxalash",
+                btnUseLoc: "Shu Lokatsiyani Bron va SMM ga Qo‘shish",
+                gpsStatusLabel: "Sizning joriy lokatsiyangiz:",
+                districtPresetsLabel: "Tezkor tuman / hududlar:",
+                simHeader: "Sharoit va Bandlik Tahlili",
+                simCondLabel: "Vaziyat / Sharoitni tanlang:",
+                simBarLabel: "Bo‘sh joylar qoldig‘i:",
+                timerLabel: "Kechki pik soatgacha:",
+                venuesTitle: "Mashhur Choyxona, Restoran va Kafelar",
+                venuesSubtitle: "Bir bosish bilan o‘zingizga yoqqan maskan va sharoitni tanlab, joy band qiling",
+                dilemmaBadge: "Choyxona Tanlash Muammosi Yechimi",
+                dilemmaTitle: "Qaysi Choyxona Yaxshi, Qaysi Arzon, Qaysi Birining Taomlari Yaxshiroq va Qaysi Biri Ommabop?",
+                dilemmaSubtitle: "Mehmonlar eng ko‘p qiynaladigan 4 savolga aniq javob, mezonlar tahlili va kechki payt joy tugab qolmasligi uchun tezkor bron tavsiyasi.",
+                dilTabBest: "🏆 Qaysi yaxshi?",
+                dilTabCheap: "💸 Qaysi arzon?",
+                dilTabFood: "🥘 Taomlari yaxshiroq?",
+                dilTabPopular: "🔥 Qaysi ommabop?",
+                dilBtnBook: "Shu Choyxonadan Joy Band Qilish",
+                dilBtnCopy: "AI Savol",
+                cmpBestVenue: "Bog‘ishamol Choyxonasi",
+                cmpBestDesc: "Shinam kabinalar, odobli ofitsiantlar va sokin muhit. Oilaviy va mehmon kutish uchun eng muvozanatli tanlov.",
+                cmpBestPrice: "O‘rtacha chek: 95 000 so‘m",
+                cmpCheapVenue: "Do‘stlik Xalq Choyxonasi",
+                cmpCheapDesc: "Katta porsiyalar, ortiqcha ustamasiz narxlar va do‘stlar bilan tez-tez o‘tirish uchun eng tejamkor variant.",
+                cmpCheapPrice: "O‘rtacha chek: 55 000 so‘m",
+                cmpFoodVenue: "Qozon & Cho‘g‘ Choyxonasi",
+                cmpFoodDesc: "Cho‘g‘da pishgan jiz-biz, barra kabob va maxsus damlangan osh. Taom sifati bo‘yicha gurmanlar tanlovi.",
+                cmpFoodPrice: "O‘rtacha chek: 115 000 so‘m",
+                cmpPopularVenue: "Registon Fayz Choyxonasi",
+                cmpPopularDesc: "Eng gavjum va mashhur maskan. Kechki payt va dam olish kunlari bron qilmasangiz joy topish qiyin.",
+                cmpPopularPrice: "O‘rtacha chek: 105 000 so‘m",
+                bookTitle: "Joyni Oldindan Band Qilish",
+                bookSubtitle: "Ma'lumotlarni kiriting — tizim sizga VIP raqamli chipta va ma'muriyatga yuborish uchun tayyor xabar yaratadi.",
+                lblVenueName: "Maskan nomi",
+                lblVenue: "Muassasa turi",
+                lblCity: "Shahar yoki tuman",
+                lblDate: "Sana",
+                lblTime: "Vaqt",
+                lblGuests: "Mehmonlar soni",
+                lblSeat: "Joy turi (Sharoit)",
+                btnSubmitBook: "Joyni Band Qilish va VIP Chipta Olish",
+                previewBadge: "VIP Raqamli Bron Chiptasi",
+                previewHelp: "Ma'muriyatga Telegram/WhatsApp orqali yuborish uchun tayyor xabar:",
+                btnCopyBooking: "Bron Xabarini Nusxalash",
+                smmBadge: "Instagram & Telegram SMM",
+                smmSectionTitle: "Tayyor Reklama Postlari (SMM)",
+                smmSectionSubtitle: "Telefon raqamingiz va Telegram manzilingizni kiriting — barcha 3 xil reklama matni jonli ravishda yangilanadi. Bir tugma bilan nusxalab ijtimoiy tarmoqlarga joylang!",
+                lblAdPhone: "📞 Telefon raqam",
+                lblAdTg: "📩 Telegram / Direct",
+                lblAdAddr: "📍 Manzil (Choyxona)",
+                ad1CardTitle: "1. Universal (Restoran & Kafe)",
+                ad2CardTitle: "2. Choyxona va Milliy Taomlar",
+                ad3CardTitle: "3. Instagram Stories / Qisqa",
+                copyAdLabel: "Reklama Matnini Nusxalash",
+                tabPromptsLabel: "AI Promptlar (5)",
+                tabSmmLabel: "Tayyor SMM Postlar (3)",
+                studioTitle: "Tayyor AI Promptlar & Reklama Matnlari",
+                studioSubtitle: "Kerakli bo‘limni tanlang va tanlangan tilga (UZ, RU, EN, TR) mos matnlarni bir tugma bilan nusxalang.",
+                p1Title: "Mijozlarni oldindan bron qilishga undovchi post",
+                p2Title: "Joylar tugayotgani haqida tezkor ogohlantirish",
+                p3Title: "Kabina yoki stol band qilish uchun rasmiy so‘rov",
+                p4Title: "\"RESERVED\" yozuvli 3D reklama posteri",
+                p5Title: "Qaysi choyxona yaxshi, arzon, taomlari mazali va ommabop ekanini solishtirish prompti",
+                copyLabel: "Promptni Nusxalash",
+                toastTitle: "Nusxa olindi!",
+                toastDesc: "Matn buferga saqlandi.",
+                footerText: "Restoran, Choyxona va Kafelarda joylarni oldindan bron qilish tizimi",
+                socialProofs: [
+                    `Azizbek hozirgina "Rayhon Choyxona"dan 6 kishilik kabina band qildi.`,
+                    `Madina "Sky Lounge Terrasa"dan 2 kishilik kechki stol bron qildi.`,
+                    `Sardor va jamoasi "Samarqand Darvoza" VIP zalidan joy oldi.`,
+                    `Dilshod "Aroma Kafe"dan biznes uchrashuv uchun stol band qildi.`
+                ],
+                dilemmas: {
+                    best: {
+                        tag: "🏆 Eng Yaxshi Balans",
+                        risk: "Bron shart!",
+                        question: "Qaysi choyxona yaxshi? (Xizmat, muhit va qulaylik)",
+                        answer: "Eng yaxshi choyxona — toza kabina, tez xizmat, yaxshi ventilyatsiya va oilaviy hamda do‘stona muhit birlashgan maskandir. Bunday joylarda kechki soat 19:00 dan keyin bo‘sh joy qolmaydi.",
+                        points: [
+                            "• Mezon: Xizmat sifati, tozalik va qulay o‘rindiqlar",
+                            "• Kimlarga mos: Oila, mehmon kutish va muhim suhbatlar",
+                            "• Tavsiya: Kamida 1 kun oldin kabina bron qiling"
+                        ],
+                        venue: "Bog‘ishamol Choyxonasi",
+                        seat: "Alohida kabina",
+                        scene: "chaikhana"
+                    },
+                    cheap: {
+                        tag: "💸 Eng Arzon / Hamyonbop",
+                        risk: "Tez to‘ladi",
+                        question: "Qaysi choyxona arzon? (Byudjet va qulay narx)",
+                        answer: "Arzon choyxonada porsiya hajmi yetarli, qo‘shimcha xizmat haqi minimal va menyu tushunarli bo‘ladi. Narxi qulay bo‘lgani sababli tushlik va kechki payt talab juda yuqori bo‘ladi.",
+                        points: [
+                            "• Mezon: Porsiya hajmi va umumiy chekning hamyonbopligi",
+                            "• Kimlarga mos: Do‘stlar davrasi va kundalik tushlik/kechki ovqat",
+                            "• Tavsiya: Kelishdan 2-3 soat oldin joy belgilang"
+                        ],
+                        venue: "Do‘stlik Xalq Choyxonasi",
+                        seat: "Ochiq terrasa",
+                        scene: "cafe"
+                    },
+                    food: {
+                        tag: "🥘 Taomlari Yaxshiroq",
+                        risk: "Osh/Kabob tugaydi",
+                        question: "Qaysi birining taomlari yaxshiroq? (Osh, kabob va jiz-biz)",
+                        answer: "Taomlari eng yaxshi choyxona yangi mahsulot, o‘ziga xos ziravorlar, cho‘g‘da pishgan kabob va vaqtida suziladigan oshi bilan ajralib turadi. Mashhur taomlar kechga borib tugab qolishi mumkin.",
+                        points: [
+                            "• Mezon: Taom ta’mi, go‘sht sifati va yangiligi",
+                            "• Kimlarga mos: Mazali ovqat va milliy oshxona ixlosmandlari",
+                            "• Tavsiya: Bron vaqtida kerakli taomni oldindan aytib qo‘ying"
+                        ],
+                        venue: "Qozon & Cho‘g‘ Choyxonasi",
+                        seat: "Alohida kabina",
+                        scene: "vip"
+                    },
+                    popular: {
+                        tag: "🔥 Eng Ommabop / Mashhur",
+                        risk: "97% Band!",
+                        question: "Qaysi biri ommabop? (Eng gavjum va talabgir)",
+                        answer: "Eng ommabop choyxonada mehmon oqimi doim yuqori bo‘ladi. Ommaboplik — yaxshi belgi, lekin bron qilmasangiz eshik oldida kutish yoki boshqa joy izlash ehtimoli juda yuqori.",
+                        points: [
+                            "• Mezon: Tashrif buyuruvchilar soni va sharhlar ko‘pligi",
+                            "• Kimlarga mos: Jonli muhit va mashhur maskanni xohlovchilar",
+                            "• Tavsiya: Dam olish kunlari uchun 2 kun oldin bron qiling"
+                        ],
+                        venue: "Registon Fayz Choyxonasi",
+                        seat: "VIP zal",
+                        scene: "terrace"
+                    }
+                },
+                conditions: {
+                    weekend: {
+                        btn: "🔥 Dam olish kunlari",
+                        badge: "94% Band",
+                        left: "Faqat 2 ta kabina qoldi!",
+                        percent: 94,
+                        advice: "Shanba va yakshanba oqshomlarida choyxona kabinalari va restoran zallari 3 soat oldin to‘lib qoladi. Kamida 1 kun oldin bron qilish tavsiya etiladi!"
+                    },
+                    family: {
+                        btn: "👨‍👩‍👧‍👦 Oilaviy kechki ovqat",
+                        badge: "86% Band",
+                        left: "4 ta oilaviy stol qoldi",
+                        percent: 86,
+                        advice: "18:30 dan 21:00 gacha oilaviy kabinalarga talab yuqori. Bolalar o‘rindig‘i va tinch hudud uchun oldindan joy band qiling."
+                    },
+                    business: {
+                        btn: "💼 Biznes uchrashuv",
+                        badge: "72% Band",
+                        left: "VIP va deraza yonida 5 ta joy",
+                        percent: 72,
+                        advice: "Tushlik vaqti (12:30–14:30) kafelarda sokin burchak topish qiyin. Hamkorlar oldida noqulay vaziyatga tushmaslik uchun stolni oldindan belgilang."
+                    },
+                    romantic: {
+                        btn: "🕯️ Romantik kecha",
+                        badge: "91% Band",
+                        left: "Terrasada 1 ta maxsus stol qoldi",
+                        percent: 91,
+                        advice: "Panoramali yoki sham yorug‘idagi maxsus stollar soni juda cheklangan. Maxsus bezak va gullar uchun oldindan buyurtma bering."
+                    }
+                },
+                prompts: {
+                    p1: "Restoran, choyxona va kafe mijozlari uchun ijtimoiy tarmoqlarga (Instagram/Telegram) mo‘ljallangan qisqa va ta’sirchan reklama matni yozib ber. Asosiy g‘oya: dam olish kunlari va kechki paytlarda bo‘sh joylar tez tugab qolmoqda, shuning uchun noqulaylikka duch kelmaslik va sevimli taomlardan bahramand bo‘lish uchun joyni oldindan bron qilish kerak. Matn samimiy, mehmondo‘st ohangda bo‘lsin.",
+                    p2: "Restoran va choyxonalardan joy band qilish (bron) ilovasi uchun 3 xil qisqa ogohlantirish matni (push-notification va banner uchun) yozib ber. Xabar mazmuni: 'Joylar soni cheklangan, navbatda kutib qolmaslik uchun stolni oldindan band qiling'. Matnlar maksimal 10-15 ta so‘zdan iborat va harakatga undovchi bo‘lsin.",
+                    p3: "[Tuman/Shahar nomi] hududidagi yaxshi choyxona yoki restoranda [sana] kuni soat [vaqt] ga [necha] kishilik joy band qilish uchun muassasa ma’muriyatiga yuboriladigan rasmiy va muloyim xabar matnini yozib ber. Agar asosiy zalda joy qolmagan bo‘lsa, kabina yoki boshqa muqobil variantlarni so‘rashni ham matnga kirit.",
+                    p4: "A cozy, bustling modern Uzbek chaikhana and luxury restaurant interior in the evening, warm golden lantern lighting, full of happy guests, with a stylish wooden 'RESERVED' sign on an empty foreground table. 3D photorealistic render, inviting atmosphere, 8k.",
+                    p5: "[Shahar/Tuman] hududidagi choyxonalarni 4 mezon bo‘yicha tahlil qilib ber: 1) Qaysi choyxona yaxshi (muhit va servis), 2) Qaysi biri arzon (byudjet/chek), 3) Qaysi birining taomlari yaxshiroq (osh, kabob, jiz-biz), 4) Qaysi biri ommabop. Yakunda kechki payt joy tugab qolmasligi uchun qachon va qanday oldindan bron qilish kerakligini yoz."
+                },
+                ads: {
+                    universal: (phone, tg) => `Sevimli taomlaringiz ta’mini eshik oldida kutish bilan buzmang! ✨\n\nKechki paytlar va dam olish kunlarida bizda mehmonlar gavjum, bo‘sh stollar esa ko‘z ochib-yumguncha band bo‘lmoqda. Siz va yaqinlaringiz noqulaylikka duch kelmasligingiz, eng qulay joyda xotirjam hordiq chiqarishingiz uchun joyni oldindan band qilib qo‘yishni tavsiya etamiz.\n\nBiz sizni har doim ochiq chehra va issiq taomlar bilan kutamiz! 🍽️☕️\n\n📞 Joy band qilish uchun: ${phone}\n📩 Telegram orqali: ${tg}`,
+                    chaikhana: (phone, addr) => `Kechki osh va samimiy suhbatlar uchun eng zo‘r joy sizni kutmoqda! 🥘🫖\n\nDo‘stlar va oila davrasidagi kechki o‘tirishlar avjida! Shu sababli kechki soatlarda va dam olish kunlari kabina hamda so‘rilarimizda bo‘sh joy qolmayapti. Kelganingizda joy izlab ovora bo‘lmasligingiz uchun tashrifingizni oldindan rejalashtiring.\n\nSiz kelguningizcha dasturxonimizni tayyorlab, choyimizni damlab qo‘yamiz! 😊\n\n☎️ Oldindan bron qilish: ${phone}\n📍 Manzil: ${addr}`,
+                    stories: (phone, tg) => `Bugun kechqurun qayerga borishni rejalashtirdingiz? 🥂✨\n\nDam olish kunlari va kechki paytlarda bo‘sh stollarimiz juda tez tugab qolmoqda. Navbatda kutib qolmaslik va o‘zingizga yoqqan eng shinam burchakni egallash uchun hoziroq joy band qiling!\n\n👉 Bron qilish: ${phone} yoki Direct/Telegramga (${tg}) yozing.`
+                },
+                bookingTemplate: (vName, vType, city, date, time, guests, seat) =>
+                    `Assalomu alaykum! ${city} hududidagi "${vName}" (${vType}) maskanida ${date} kuni soat ${time} ga ${guests} kishi uchun joy (${seat}) oldindan band qilmoqchi edik. Bo‘sh joy bormi? Oldindan rahmat!`
+            },
+            ru: {
+                navSubtitle: "Умное Бронирование & AI",
+                autoLabel: "Авто-Фон",
+                heroAlert: "Внимание! В вечернее время и выходные места быстро заканчиваются",
+                heroTitle: `Бронируйте Столики в <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">Ресторанах, Чайханах и Кафе</span> Заранее`,
+                heroDesc: "Забудьте об очередях у входа! Забронируйте лучшую кабинку или столик для семейного ужина, плова с друзьями или деловой встречи за 30 секунд.",
+                stat1: "Партнёрских мест",
+                stat2: "Быстрая бронь",
+                stat4: "Вечерняя загрузка",
+                btnBookNow: "Забронировать Сейчас",
+                btnOpenSmm: "Готовые SMM Посты",
+                btnOpenPrompts: "Студия AI Промтов",
+                mapBadge: "Интерактивная Карта и Локация",
+                mapTitle: "Карта Заведений и Определение Локации",
+                mapSubtitle: "Определите свою локацию или выберите точку на карте, чтобы подставить адрес в форму брони и SMM-посты.",
+                btnDetectLoc: "Определить Локацию",
+                btnCopyLoc: "Копировать Локацию",
+                btnUseLoc: "Добавить Локацию в Бронь и SMM",
+                gpsStatusLabel: "Ваша текущая локация:",
+                districtPresetsLabel: "Быстрый выбор района:",
+                simHeader: "Анализ Условий и Занятости",
+                simCondLabel: "Выберите ситуацию / условие:",
+                simBarLabel: "Остаток свободных мест:",
+                timerLabel: "До вечернего пика:",
+                venuesTitle: "Популярные Чайханы, Рестораны и Кафе",
+                venuesSubtitle: "Выберите понравившееся заведение и условия в один клик для мгновенной брони",
+                dilemmaBadge: "Решение Дилеммы Выбора Чайханы",
+                dilemmaTitle: "Какая Чайхана Хорошая, Какая Дешёвая, Где Вкуснее Еда и Какая Популярнее?",
+                dilemmaSubtitle: "Чёткий разбор 4 частых вопросов гостей и рекомендация по ранней брони, чтобы не остаться без места вечером.",
+                dilTabBest: "🏆 Какая хорошая?",
+                dilTabCheap: "💸 Какая дешёвая?",
+                dilTabFood: "🥘 Где вкуснее еда?",
+                dilTabPopular: "🔥 Какая популярная?",
+                dilBtnBook: "Забронировать Эту Чайхану",
+                dilBtnCopy: "AI Запрос",
+                cmpBestVenue: "Чайхана Богишамол",
+                cmpBestDesc: "Уютные кабинки, вежливый сервис и спокойная атмосфера. Отличный баланс для семьи и гостей.",
+                cmpBestPrice: "Средний чек: 95 000 сум",
+                cmpCheapVenue: "Народная Чайхана Дустлик",
+                cmpCheapDesc: "Щедрые порции, честные цены без лишних наценок и выгодный отдых компанией друзей.",
+                cmpCheapPrice: "Средний чек: 55 000 сум",
+                cmpFoodVenue: "Чайхана Казон и Угли",
+                cmpFoodDesc: "Жиз-биз на углях, свежий шашлык и авторский плов. Выбор гурманов по качеству блюд.",
+                cmpFoodPrice: "Средний чек: 115 000 сум",
+                cmpPopularVenue: "Чайхана Регистон Файз",
+                cmpPopularDesc: "Самое оживлённое место с высоким спросом. Вечером и в выходные без брони трудно найти стол.",
+                cmpPopularPrice: "Средний чек: 105 000 сум",
+                bookTitle: "Предварительное Бронирование",
+                bookSubtitle: "Заполните данные — система создаст VIP цифровой билет и готовое сообщение для администратора.",
+                lblVenueName: "Название заведения",
+                lblVenue: "Тип заведения",
+                lblCity: "Город или район",
+                lblDate: "Дата",
+                lblTime: "Время",
+                lblGuests: "Количество гостей",
+                lblSeat: "Тип места (Условия)",
+                btnSubmitBook: "Забронировать и Получить VIP Билет",
+                previewBadge: "VIP Цифровой Билет Брони",
+                previewHelp: "Готовое сообщение для отправки в Telegram/WhatsApp заведения:",
+                btnCopyBooking: "Скопировать Сообщение",
+                smmBadge: "Instagram & Telegram SMM",
+                smmSectionTitle: "Готовые Рекламные Посты (SMM)",
+                smmSectionSubtitle: "Введите ваш телефон и Telegram — все 3 рекламных текста обновятся в реальном времени. Скопируйте в один клик!",
+                lblAdPhone: "📞 Номер телефона",
+                lblAdTg: "📩 Telegram / Direct",
+                lblAdAddr: "📍 Адрес (Чайхана)",
+                ad1CardTitle: "1. Универсальный (Ресторан и Кафе)",
+                ad2CardTitle: "2. Чайхана и Национальная Кухня",
+                ad3CardTitle: "3. Instagram Stories / Короткий",
+                copyAdLabel: "Скопировать Текст Поста",
+                tabPromptsLabel: "AI Промты (5)",
+                tabSmmLabel: "Готовые SMM Посты (3)",
+                studioTitle: "Коллекция AI Промтов и SMM Постов",
+                studioSubtitle: "Выберите вкладку и скопируйте готовые тексты на выбранном языке (UZ, RU, EN, TR) одним нажатием.",
+                p1Title: "Пост для соцсетей с призывом к ранней брони",
+                p2Title: "Push-уведомление об ограниченном числе мест",
+                p3Title: "Официальный запрос от клиента на бронь кабинки",
+                p4Title: "3D рекламный баннер с табличкой «RESERVED»",
+                p5Title: "Сравнение чайхан: какая хорошая, дешёвая, вкусная и популярная",
+                copyLabel: "Скопировать Промт",
+                toastTitle: "Скопировано!",
+                toastDesc: "Текст сохранён в буфер обмена.",
+                footerText: "Система предварительного бронирования мест в ресторанах, чайханах и кафе",
+                socialProofs: [
+                    `Азизбек только что забронировал кабинку на 6 человек в «Rayhon Choyxona».`,
+                    `Мадина забронировала столик на двоих в «Sky Lounge Terrasa».`,
+                    `Сардор с командой забронировали VIP-зал в «Samarqand Darvoza».`,
+                    `Дильшод забронировал столик для встречи в «Aroma Kafe».`
+                ],
+                dilemmas: {
+                    best: {
+                        tag: "🏆 Лучший Баланс",
+                        risk: "Бронь нужна!",
+                        question: "Какая чайхана хорошая? (Сервис, уют и комфорт)",
+                        answer: "Хорошая чайхана сочетает чистые кабинки, внимательный персонал, хорошую вытяжку и комфортную атмосферу для семьи и гостей. К 19:00 свободные места часто заканчиваются.",
+                        points: [
+                            "• Критерий: Уровень сервиса, чистота и удобная посадка",
+                            "• Кому подойдёт: Семье, встрече гостей и спокойным беседам",
+                            "• Совет: Бронируйте кабинку минимум за 1 день"
+                        ],
+                        venue: "Чайхана Богишамол",
+                        seat: "Alohida kabina",
+                        scene: "chaikhana"
+                    },
+                    cheap: {
+                        tag: "💸 Самая Дешёвая / Выгодная",
+                        risk: "Быстро занято",
+                        question: "Какая чайхана дешёвая? (Бюджет и честные цены)",
+                        answer: "Недорогая чайхана предлагает сытные порции, минимальные надбавки и понятное меню. Из-за доступных цен места в обед и вечером разбирают быстро.",
+                        points: [
+                            "• Критерий: Размер порций и доступный средний чек",
+                            "• Кому подойдёт: Компании друзей и частым встречам",
+                            "• Совет: Закрепите столик за 2–3 часа до визита"
+                        ],
+                        venue: "Народная Чайхана Дустлик",
+                        seat: "Ochiq terrasa",
+                        scene: "cafe"
+                    },
+                    food: {
+                        tag: "🥘 Где Вкуснее Еда",
+                        risk: "Хиты заканчиваются",
+                        question: "Где вкуснее еда? (Плов, шашлык и жиз-биз)",
+                        answer: "Лучшая кухня определяется свежими продуктами, правильными специями, шашлыком на углях и вовремя поданным пловом. Популярные блюда к вечеру могут закончиться.",
+                        points: [
+                            "• Критерий: Вкус блюд, качество мяса и свежесть подачи",
+                            "• Кому подойдёт: Ценителям плова и национальной кухни",
+                            "• Совет: Уточните наличие любимых блюд при брони"
+                        ],
+                        venue: "Чайхана Казон и Угли",
+                        seat: "Alohida kabina",
+                        scene: "vip"
+                    },
+                    popular: {
+                        tag: "🔥 Самая Популярная",
+                        risk: "97% Занято!",
+                        question: "Какая чайхана популярная? (Высокий поток гостей)",
+                        answer: "Популярная чайхана всегда на слуху и собирает много гостей. Высокая популярность — плюс, но без брони велик риск ждать у входа или искать другое место.",
+                        points: [
+                            "• Критерий: Поток посетителей и количество отзывов",
+                            "• Кому подойдёт: Тем, кто любит оживлённую атмосферу",
+                            "• Совет: На выходные бронируйте за 2 дня"
+                        ],
+                        venue: "Чайхана Регистон Файз",
+                        seat: "VIP zal",
+                        scene: "terrace"
+                    }
+                },
+                conditions: {
+                    weekend: {
+                        btn: "🔥 Выходные дни",
+                        badge: "94% Занято",
+                        left: "Осталось всего 2 кабинки!",
+                        percent: 94,
+                        advice: "В субботу и воскресенье вечером кабинки чайханы и залы ресторанов заполняются за 3 часа до пика. Рекомендуем бронировать за 1 день!"
+                    },
+                    family: {
+                        btn: "👨‍👩‍👧‍👦 Семейный ужин",
+                        badge: "86% Занято",
+                        left: "Осталось 4 семейных стола",
+                        percent: 86,
+                        advice: "С 18:30 до 21:00 высокий спрос на семейные кабинки. Бронируйте заранее, чтобы получить тихую зону и детские стульчики."
+                    },
+                    business: {
+                        btn: "💼 Бизнес-встреча",
+                        badge: "72% Занято",
+                        left: "5 мест у окна и в VIP-зоне",
+                        percent: 72,
+                        advice: "В обеденное время (12:30–14:30) в кафе сложно найти тихий уголок. Забронируйте стол заранее для комфортных переговоров."
+                    },
+                    romantic: {
+                        btn: "🕯️ Романтический вечер",
+                        badge: "91% Занято",
+                        left: "Остался 1 столик на террасе",
+                        percent: 91,
+                        advice: "Количество панорамных столиков при свечах строго ограничено. Оформите бронь заранее для особого оформления."
+                    }
+                },
+                prompts: {
+                    p1: "Напиши короткий и вовлекающий рекламный пост для Instagram/Telegram от лица ресторана, чайханы и кафе. Главная мысль: в выходные и вечерние часы свободные места быстро заканчиваются, поэтому чтобы избежать ожидания и насладиться любимыми блюдами, столик нужно бронировать заранее. Тон — гостеприимный и теплый.",
+                    p2: "Напиши 3 варианта коротких уведомлений (для push-уведомлений и баннеров приложения бронирования ресторанов и чайхан). Суть: 'Количество мест ограничено, бронируйте столик заранее, чтобы не ждать в очереди'. Длина — до 12-15 слов.",
+                    p3: "Напиши вежливое и официальное сообщение администратору ресторана или чайханы в районе [Город/Район] для бронирования столика на [количество] человек на [дата] в [время]. Добавь просьбу предложить отдельную кабинку или альтернативный вариант, если основной зал занят.",
+                    p4: "A cozy, bustling modern Uzbek chaikhana and luxury restaurant interior in the evening, warm golden lantern lighting, full of happy guests, with a stylish wooden 'RESERVED' sign on an empty foreground table. 3D photorealistic render, inviting atmosphere, 8k.",
+                    p5: "Сравни чайханы в районе [Город/Район] по 4 критериям: 1) Какая хорошая (атмосфера и сервис), 2) Какая дешёвая (бюджет и средний чек), 3) Где вкуснее еда (плов, шашлык, жиз-биз), 4) Какая популярная. В конце подскажи, когда лучше бронировать место заранее, чтобы не остаться без стола вечером."
+                },
+                ads: {
+                    universal: (phone, tg) => `Не портите впечатление от любимых блюд ожиданием у входа! ✨\n\nВ вечерние часы и выходные дни у нас много гостей, а свободные столики разлетаются за считанные минуты. Чтобы вы и ваши близкие провели время с максимальным комфортом, рекомендуем бронировать столик заранее.\n\nМы всегда ждём вас с открытой душой и горячими блюдами! 🍽️☕️\n\n📞 Для бронирования: ${phone}\n📩 В Telegram: ${tg}`,
+                    chaikhana: (phone, addr) => `Идеальное место для вечернего плова и душевных бесед уже ждёт вас! 🥘🫖\n\nВечерние встречи с друзьями и семьёй в самом разгаре! Поэтому по вечерам и в выходные в наших кабинках и на топчанах почти не остаётся свободных мест. Планируйте визит заранее, чтобы не тратить время на поиски.\n\nК вашему приезду мы накроем дастархан и заварим ароматный чай! 😊\n\n☎️ Предварительная бронь: ${phone}\n📍 Адрес: ${addr}`,
+                    stories: (phone, tg) => `Уже решили, куда пойдёте сегодня вечером? 🥂✨\n\nВ выходные и вечернее время свободные столики заканчиваются очень быстро. Чтобы не стоять в очереди и занять самый уютный уголок — бронируйте прямо сейчас!\n\n👉 Бронь: ${phone} или пишите в Direct/Telegram (${tg}).`
+                },
+                bookingTemplate: (vName, vType, city, date, time, guests, seat) =>
+                    `Здравствуйте! Хотели бы заранее забронировать место (${seat}) в заведении «${vName}» (${vType}, ${city}) на ${date} в ${time} для ${guests} гостей. Есть ли свободные места? Заранее спасибо!`
+            },
+            en: {
+                navSubtitle: "Smart Table Booking & AI",
+                autoLabel: "Auto-Scene",
+                heroAlert: "Alert! Tables fill up fast during evenings and weekends",
+                heroTitle: `Reserve Your Table Early at <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">Restaurants, Chaikhanas & Cafes</span>`,
+                heroDesc: "Skip the waiting line at the door! Book private cabins and prime tables for family dinners, pilaf gatherings, or business meetings in 30 seconds.",
+                stat1: "Partner Venues",
+                stat2: "Instant Booking",
+                stat4: "Evening Demand",
+                btnBookNow: "Book a Table Now",
+                btnOpenSmm: "Ready Ad Copies",
+                btnOpenPrompts: "AI Prompt Studio",
+                mapBadge: "Interactive Map & Location Hub",
+                mapTitle: "Venue Map & Smart Location Finder",
+                mapSubtitle: "Detect your current location or tap a pin on the map to apply the address to your booking form and SMM copy.",
+                btnDetectLoc: "Detect My Location",
+                btnCopyLoc: "Copy Location",
+                btnUseLoc: "Use Location in Booking & SMM",
+                gpsStatusLabel: "Your current location:",
+                districtPresetsLabel: "Quick districts / zones:",
+                simHeader: "Live Occupancy & Scenario Analysis",
+                simCondLabel: "Select Scenario / Condition:",
+                simBarLabel: "Remaining available seats:",
+                timerLabel: "Until evening peak:",
+                venuesTitle: "Top Chaikhanas, Restaurants & Cafes",
+                venuesSubtitle: "Select your favorite venue and ambiance in one click to pre-fill your reservation",
+                dilemmaBadge: "Chaikhana Selection Dilemma Solver",
+                dilemmaTitle: "Which Chaikhana Is Good, Which Is Cheap, Which Has Better Food & Which Is Popular?",
+                dilemmaSubtitle: "Clear answers to the 4 most common guest dilemmas—balanced quality, budget value, best food, and popularity—plus early booking tips.",
+                dilTabBest: "🏆 Which is good?",
+                dilTabCheap: "💸 Which is cheap?",
+                dilTabFood: "🥘 Better food?",
+                dilTabPopular: "🔥 Which is popular?",
+                dilBtnBook: "Book This Chaikhana",
+                dilBtnCopy: "AI Prompt",
+                cmpBestVenue: "Bog‘ishamol Chaikhana",
+                cmpBestDesc: "Cozy cabins, attentive service, and calm ambiance. Best all-around pick for families and guests.",
+                cmpBestPrice: "Avg. check: $7.50",
+                cmpCheapVenue: "Do‘stlik Budget Chaikhana",
+                cmpCheapDesc: "Generous portions, fair pricing with no extra markup, and great value for friend gatherings.",
+                cmpCheapPrice: "Avg. check: $4.50",
+                cmpFoodVenue: "Qozon & Cho‘g‘ Chaikhana",
+                cmpFoodDesc: "Charcoal jiz-biz, fresh skewers, and slow-cooked pilaf. Top choice for food lovers.",
+                cmpFoodPrice: "Avg. check: $9.00",
+                cmpPopularVenue: "Registon Fayz Chaikhana",
+                cmpPopularDesc: "High-demand crowd favorite. Tables fill up quickly on evenings and weekends without advance booking.",
+                cmpPopularPrice: "Avg. check: $8.20",
+                bookTitle: "Advance Table Reservation",
+                bookSubtitle: "Enter your details — get an instant VIP Digital Pass and a ready-to-send message for the venue.",
+                lblVenueName: "Venue Name",
+                lblVenue: "Venue Type",
+                lblCity: "City or District",
+                lblDate: "Date",
+                lblTime: "Time",
+                lblGuests: "Number of Guests",
+                lblSeat: "Seating Preference",
+                btnSubmitBook: "Confirm & Get VIP Digital Pass",
+                previewBadge: "VIP Digital Booking Pass",
+                previewHelp: "Ready message to send via Telegram or WhatsApp:",
+                btnCopyBooking: "Copy Booking Message",
+                smmBadge: "Instagram & Telegram SMM",
+                smmSectionTitle: "Ready-to-Post Social Media Ads (SMM)",
+                smmSectionSubtitle: "Enter your phone number and handle — all 3 promotional templates update live. Copy with one click!",
+                lblAdPhone: "📞 Phone Number",
+                lblAdTg: "📩 Telegram / Direct",
+                lblAdAddr: "📍 Address (Chaikhana)",
+                ad1CardTitle: "1. Universal (Restaurant & Cafe)",
+                ad2CardTitle: "2. Chaikhana & Traditional Dining",
+                ad3CardTitle: "3. Instagram Stories / Short CTA",
+                copyAdLabel: "Copy Ad Copy Text",
+                tabPromptsLabel: "AI Prompts (5)",
+                tabSmmLabel: "Ready SMM Ads (3)",
+                studioTitle: "Curated AI Prompts & SMM Studio",
+                studioSubtitle: "Switch tabs and copy professional prompts or ready social media ads in your selected language (UZ, RU, EN, TR).",
+                p1Title: "Social Media Post Encouraging Early Booking",
+                p2Title: "UX/UI Push Notification for Limited Seats",
+                p3Title: "Customer Inquiry Message to Venue Manager",
+                p4Title: "3D Promotional Banner with 'RESERVED' Sign",
+                p5Title: "Compare chaikhanas: good, cheap, better food & popular",
+                copyLabel: "Copy Prompt",
+                toastTitle: "Copied!",
+                toastDesc: "Text copied to clipboard.",
+                footerText: "Advance Table Reservation & AI Prompt Platform for Restaurants, Chaikhanas & Cafes",
+                socialProofs: [
+                    `Azizbek just booked a private cabin for 6 at "Rayhon Chaikhana".`,
+                    `Madina reserved a romantic table for 2 at "Sky Lounge Terrace".`,
+                    `Sardor & team booked the VIP Hall at "Samarqand Darvoza".`,
+                    `Dilshod reserved a window table for a meeting at "Aroma Cafe".`
+                ],
+                dilemmas: {
+                    best: {
+                        tag: "🏆 Best Overall Balance",
+                        risk: "Book early!",
+                        question: "Which chaikhana is good? (Service, ambiance & comfort)",
+                        answer: "A great chaikhana blends clean private cabins, polite service, strong ventilation, and a welcoming atmosphere for families and guests. Evening spots often run out by 7:00 PM.",
+                        points: [
+                            "• Criteria: Service quality, cleanliness & comfortable seating",
+                            "• Best for: Families, hosting guests & relaxed talks",
+                            "• Tip: Reserve a cabin at least 1 day ahead"
+                        ],
+                        venue: "Bog‘ishamol Chaikhana",
+                        seat: "Alohida kabina",
+                        scene: "chaikhana"
+                    },
+                    cheap: {
+                        tag: "💸 Best Budget / Cheap",
+                        risk: "Fills fast",
+                        question: "Which chaikhana is cheap? (Budget & fair value)",
+                        answer: "Budget-friendly chaikhanas offer hearty portions, minimal surcharges, and straightforward menus. Because prices are accessible, lunch and dinner seats go fast.",
+                        points: [
+                            "• Criteria: Portion value & affordable total bill",
+                            "• Best for: Friend groups & regular casual meals",
+                            "• Tip: Lock in a spot 2–3 hours before arrival"
+                        ],
+                        venue: "Do‘stlik Budget Chaikhana",
+                        seat: "Ochiq terrasa",
+                        scene: "cafe"
+                    },
+                    food: {
+                        tag: "🥘 Better Food Quality",
+                        risk: "Signature dishes sell out",
+                        question: "Which has better food? (Plov, kebabs & sizzling dishes)",
+                        answer: "The best-tasting chaikhana stands out with fresh ingredients, balanced spices, charcoal-grilled kebabs, and timely pilaf. Signature dishes can sell out by evening.",
+                        points: [
+                            "• Criteria: Dish flavor, meat quality & freshness",
+                            "• Best for: Foodies & traditional cuisine fans",
+                            "• Tip: Mention preferred dishes when reserving"
+                        ],
+                        venue: "Qozon & Cho‘g‘ Chaikhana",
+                        seat: "Alohida kabina",
+                        scene: "vip"
+                    },
+                    popular: {
+                        tag: "🔥 Most Popular / Crowded",
+                        risk: "97% Booked!",
+                        question: "Which is most popular? (High foot traffic & buzz)",
+                        answer: "The most popular chaikhana attracts steady crowds and strong reviews. Popularity is a great sign, but arriving without a reservation risks waiting at the door.",
+                        points: [
+                            "• Criteria: Guest volume & review momentum",
+                            "• Best for: Lively energy & trending spots",
+                            "• Tip: Book 2 days ahead for weekends"
+                        ],
+                        venue: "Registon Fayz Chaikhana",
+                        seat: "VIP zal",
+                        scene: "terrace"
+                    }
+                },
+                conditions: {
+                    weekend: {
+                        btn: "🔥 Weekend Rush",
+                        badge: "94% Occupied",
+                        left: "Only 2 private cabins left!",
+                        percent: 94,
+                        advice: "On Saturday and Sunday evenings, chaikhana cabins and restaurant halls fill up 3 hours early. Booking at least 1 day ahead is strongly recommended!"
+                    },
+                    family: {
+                        btn: "👨‍👩‍👧‍👦 Family Dinner",
+                        badge: "86% Occupied",
+                        left: "4 family tables remaining",
+                        percent: 86,
+                        advice: "Between 6:30 PM and 9:00 PM, family cabins are in high demand. Reserve early for a quiet zone and high chairs."
+                    },
+                    business: {
+                        btn: "💼 Business Lunch",
+                        badge: "72% Occupied",
+                        left: "5 window & VIP spots left",
+                        percent: 72,
+                        advice: "During lunch hours (12:30–2:30 PM), finding a quiet corner in cafes is tough. Secure your table ahead for smooth meetings."
+                    },
+                    romantic: {
+                        btn: "🕯️ Romantic Night",
+                        badge: "91% Occupied",
+                        left: "1 terrace table remaining",
+                        percent: 91,
+                        advice: "Candlelit and panoramic tables are strictly limited. Book in advance to request special table decor."
+                    }
+                },
+                prompts: {
+                    p1: "Write a short, engaging social media promotional post (Instagram/Telegram) for a restaurant, chaikhana, and cafe. Key message: seats fill up fast during evenings and weekends, so guests should book their table in advance to avoid waiting and enjoy their favorite dishes seamlessly. Keep the tone warm and hospitable.",
+                    p2: "Create 3 short push-notification and banner alerts for a restaurant & chaikhana table booking app. Core message: 'Seats are limited—reserve your table in advance to skip the wait.' Keep each alert under 15 words and action-oriented.",
+                    p3: "Write a polite, clear message from a customer to a restaurant or chaikhana manager in [City/District] to reserve a table for [Number] guests on [Date] at [Time]. Include a request for a private cabin or alternative seating if the main hall is full.",
+                    p4: "A cozy, bustling modern Uzbek chaikhana and luxury restaurant interior in the evening, warm golden lantern lighting, full of happy guests, with a stylish wooden 'RESERVED' sign on an empty foreground table. 3D photorealistic render, inviting atmosphere, 8k.",
+                    p5: "Compare chaikhanas in [City/District] across 4 criteria: 1) Which is good (ambiance & service), 2) Which is cheap (budget/value), 3) Which has better food (pilov, kebabs, sizzling dishes), 4) Which is popular. Conclude with advice on when and how to book early before evening seats run out."
+                },
+                ads: {
+                    universal: (phone, tg) => `Don't spoil the taste of your favorite dishes by waiting at the door! ✨\n\nDuring evenings and weekends, our dining rooms fill up fast and available tables disappear in moments. To ensure you and your loved ones enjoy a seamless, comfortable experience, we warmly recommend reserving your table in advance.\n\nWe always welcome you with open hearts and hot, freshly prepared dishes! 🍽️☕️\n\n📞 Reserve now: ${phone}\n📩 Via Telegram: ${tg}`,
+                    chaikhana: (phone, addr) => `The ultimate spot for evening pilaf and heartfelt conversations awaits you! 🥘🫖\n\nEvening gatherings with friends and family are in full swing! Private cabins and traditional seating fill up quickly on weekends and nights. Plan your visit ahead so you never have to worry about finding a spot.\n\nWe'll have the table set and hot tea brewed right before you arrive! 😊\n\n☎️ Advance booking: ${phone}\n📍 Location: ${addr}`,
+                    stories: (phone, tg) => `Decided where you're heading tonight? 🥂✨\n\nOur tables fill up super fast on weekends and evenings. Skip the wait and claim your favorite cozy corner—book your table right now!\n\n👉 Book now: ${phone} or message us on Direct/Telegram (${tg}).`
+                },
+                bookingTemplate: (vName, vType, city, date, time, guests, seat) =>
+                    `Hello! We would like to reserve a table (${seat}) in advance at "${vName}" (${vType}) in ${city} on ${date} at ${time} for ${guests} guests. Do you have availability? Thank you in advance!`
+            },
+            tr: {
+                navSubtitle: "Akıllı Rezervasyon & AI",
+                autoLabel: "Oto-Sahne",
+                heroAlert: "Dikkat! Akşam saatleri ve hafta sonları yerler hızla doluyor",
+                heroTitle: `En Seçkin Restoran, Çayhane ve Kafelerde <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">Yerinizi Önceden Ayırtın</span>`,
+                heroDesc: "Kapıda sıra beklemeyi unutun! Aile yemekleri, arkadaş buluşmaları veya önemli iş toplantıları için en konforlu loca ve masaları 30 saniyede ayırtın.",
+                stat1: "Anlaşmalı Mekan",
+                stat2: "Hızlı Rezervasyon",
+                stat4: "Akşam Doluluğu",
+                btnBookNow: "Hemen Rezervasyon Yap",
+                btnOpenSmm: "Hazır Reklam Metinleri",
+                btnOpenPrompts: "AI Prompt Stüdyosu",
+                mapBadge: "Etkileşimli Harita & Konum Merkezi",
+                mapTitle: "Mekan Haritası ve Akıllı Konum Bulucu",
+                mapSubtitle: "Konumunuzu belirleyin veya haritadaki noktalardan birini seçerek adresi rezervasyon ve SMM metinlerine aktarın.",
+                btnDetectLoc: "Konumumu Bul",
+                btnCopyLoc: "Konumu Kopyala",
+                btnUseLoc: "Konumu Rezervasyon ve SMM'e Ekle",
+                gpsStatusLabel: "Mevcut konumunuz:",
+                districtPresetsLabel: "Hızlı bölge seçimi:",
+                simHeader: "Canlı Doluluk ve Ortam Analizi",
+                simCondLabel: "Durum / Ortam Seçin:",
+                simBarLabel: "Kalan boş yer sayısı:",
+                timerLabel: "Akşam yoğunluğuna:",
+                venuesTitle: "Popüler Çayhane, Restoran ve Kafeler",
+                venuesSubtitle: "Tek tıkla beğendiğiniz mekanı ve ortamı seçerek rezervasyon formunu doldurun",
+                dilemmaBadge: "Çayhane Seçim İkilemi Çözümü",
+                dilemmaTitle: "Hangi Çayhane İyi, Hangisi Ucuz, Hangisinin Yemekleri Daha İyi ve Hangisi Popüler?",
+                dilemmaSubtitle: "Misafirlerin en çok kararsız kaldığı 4 soruya net yanıt, kriter karşılaştırması ve akşam yer kalmaması için erken rezervasyon önerisi.",
+                dilTabBest: "🏆 Hangisi iyi?",
+                dilTabCheap: "💸 Hangisi ucuz?",
+                dilTabFood: "🥘 Yemekleri iyi?",
+                dilTabPopular: "🔥 Hangisi popüler?",
+                dilBtnBook: "Bu Çayhaneden Yer Ayırt",
+                dilBtnCopy: "AI Sorusu",
+                cmpBestVenue: "Bog‘ishamol Çayhanesi",
+                cmpBestDesc: "Rahat localar, ilgili servis ve sakin ortam. Aile ve misafir ağırlamak için en dengeli seçim.",
+                cmpBestPrice: "Ort. hesap: Uygun-Orta",
+                cmpCheapVenue: "Do‘stlik Ekonom Çayhanesi",
+                cmpCheapDesc: "Doyurucu porsiyonlar, ekstra ücret olmadan net fiyatlar ve arkadaş buluşmaları için ekonomik seçenek.",
+                cmpCheapPrice: "Ort. hesap: Ekonomik",
+                cmpFoodVenue: "Qozon & Cho‘g‘ Çayhanesi",
+                cmpFoodDesc: "Kor ateşte cız-bız, taze kebaplar ve özel demlenen pilav. Lezzet arayanların favorisi.",
+                cmpFoodPrice: "Ort. hesap: Gurme",
+                cmpPopularVenue: "Registon Fayz Çayhanesi",
+                cmpPopularDesc: "En hareketli ve popüler mekan. Akşamları ve hafta sonları rezervasyonsuz yer bulmak zordur.",
+                cmpPopularPrice: "Ort. hesap: Yüksek Talep",
+                bookTitle: "Önceden Masa Rezervasyonu",
+                bookSubtitle: "Bilgileri girin — sistem size VIP Dijital Bilet ve işletmeye göndermeniz için hazır mesaj oluştursun.",
+                lblVenueName: "Mekan Adı",
+                lblVenue: "Mekan Türü",
+                lblCity: "Şehir veya İlçe",
+                lblDate: "Tarih",
+                lblTime: "Saat",
+                lblGuests: "Kişi Sayısı",
+                lblSeat: "Oturma Düzeni",
+                btnSubmitBook: "Rezervasyonu Onayla ve VIP Bilet Al",
+                previewBadge: "VIP Dijital Rezervasyon Bileti",
+                previewHelp: "WhatsApp veya Telegram üzerinden göndermek için hazır mesaj:",
+                btnCopyBooking: "Mesajı Kopyala",
+                smmBadge: "Instagram & Telegram SMM",
+                smmSectionTitle: "Hazır Reklam Gönderileri (SMM)",
+                smmSectionSubtitle: "Telefon numaranızı ve kullanıcı adınızı girin — 3 farklı reklam metni anında güncellensin. Tek tıkla kopyalayın!",
+                lblAdPhone: "📞 Telefon Numarası",
+                lblAdTg: "📩 Telegram / Direct",
+                lblAdAddr: "📍 Adres (Çayhane)",
+                ad1CardTitle: "1. Evrensel (Restoran & Kafe)",
+                ad2CardTitle: "2. Çayhane ve Yöresel Lezzetler",
+                ad3CardTitle: "3. Instagram Stories / Kısa",
+                copyAdLabel: "Reklam Metnini Kopyala",
+                tabPromptsLabel: "AI Promptlar (5)",
+                tabSmmLabel: "Hazır SMM Metinleri (3)",
+                studioTitle: "Hazır AI Prompt ve SMM Stüdyosu",
+                studioSubtitle: "Sekmeler arasında geçiş yapın ve seçili dile (UZ, RU, EN, TR) uygun metinleri tek tıkla kopyalayın.",
+                p1Title: "Erken rezervasyona teşvik eden sosyal medya gönderisi",
+                p2Title: "Sınırlı kontenjan için uygulama bildirim metni",
+                p3Title: "Müşteri ağzından işletme yönetimine rezervasyon talebi",
+                p4Title: "'RESERVED' tabelalı 3D reklam afişi tasarımı",
+                p5Title: "Çayhane karşılaştırma promptu: iyi, ucuz, lezzetli ve popüler",
+                copyLabel: "Promptu Kopyala",
+                toastTitle: "Kopyalandı!",
+                toastDesc: "Metin panoya kaydedildi.",
+                footerText: "Restoran, Çayhane ve Kafeler için Ön Rezervasyon & AI Prompt Platformu",
+                socialProofs: [
+                    `Azizbek az önce "Rayhon Çayhane"den 6 kişilik özel loca ayırttı.`,
+                    `Madina "Sky Lounge Teras"tan 2 kişilik akşam masası rezerve etti.`,
+                    `Sardor ve ekibi "Samarqand Darvoza" VIP salonunu ayırttı.`,
+                    `Dilshod iş toplantısı için "Aroma Kafe"den masa ayırttı.`
+                ],
+                dilemmas: {
+                    best: {
+                        tag: "🏆 En İyi Denge",
+                        risk: "Rezervasyon şart!",
+                        question: "Hangi çayhane iyi? (Hizmet, ambiyans ve konfor)",
+                        answer: "İyi bir çayhane; temiz locaları, güler yüzlü servisi, iyi havalandırması ve aile ile misafirlere uygun rahat ortamıyla öne çıkar. Akşam 19:00'dan sonra yerler hızla azalır.",
+                        points: [
+                            "• Kriter: Servis kalitesi, temizlik ve rahat oturma alanı",
+                            "• Kimler için: Aile, misafir ağırlama ve keyifli sohbet",
+                            "• Öneri: En az 1 gün önceden loca ayırtın"
+                        ],
+                        venue: "Bog‘ishamol Çayhanesi",
+                        seat: "Alohida kabina",
+                        scene: "chaikhana"
+                    },
+                    cheap: {
+                        tag: "💸 En Ucuz / Ekonomik",
+                        risk: "Hızlı doluyor",
+                        question: "Hangisi ucuz? (Bütçe ve uygun fiyat)",
+                        answer: "Uygun fiyatlı çayhanelerde porsiyonlar doyurucu, ek ücretler sınırlı ve menü nettir. Fiyat avantajı nedeniyle öğle ve akşam saatlerinde yerler çabuk dolar.",
+                        points: [
+                            "• Kriter: Porsiyon doyuruculuğu ve ekonomik hesap",
+                            "• Kimler için: Arkadaş grubu ve sık buluşmalar",
+                            "• Öneri: Gelmeden 2-3 saat önce yerinizi ayırtın"
+                        ],
+                        venue: "Do‘stlik Ekonom Çayhanesi",
+                        seat: "Ochiq terrasa",
+                        scene: "cafe"
+                    },
+                    food: {
+                        tag: "🥘 Yemekleri Daha İyi",
+                        risk: "Özel yemekler bitebilir",
+                        question: "Hangisinin yemekleri daha iyi? (Pilav, kebap ve cız-bız)",
+                        answer: "Yemekleri en iyi çayhane; taze malzeme, dengeli baharat, közde kebap ve tam kıvamında pilav ile fark yaratır. Popüler yemekler akşama doğru tükenebilir.",
+                        points: [
+                            "• Kriter: Yemek lezzeti, et kalitesi ve tazelik",
+                            "• Kimler için: Lezzet tutkunları ve yöresel mutfak sevenler",
+                            "• Öneri: Rezervasyon sırasında istediğiniz yemekleri belirtin"
+                        ],
+                        venue: "Qozon & Cho‘g‘ Çayhanesi",
+                        seat: "Alohida kabina",
+                        scene: "vip"
+                    },
+                    popular: {
+                        tag: "🔥 En Popüler / Yoğun",
+                        risk: "%97 Dolu!",
+                        question: "Hangisi popüler? (Yüksek yoğunluk ve ilgi)",
+                        answer: "En popüler çayhane her zaman yoğun ilgi görür. Popülerlik iyi bir göstergedir ancak önceden yer ayırtmazsanız kapıda bekleme ihtimali yüksektir.",
+                        points: [
+                            "• Kriter: Misafir yoğunluğu ve yorum sayısı",
+                            "• Kimler için: Hareketli atmosfer ve popüler mekan arayanlar",
+                            "• Öneri: Hafta sonu için 2 gün önceden rezervasyon yapın"
+                        ],
+                        venue: "Registon Fayz Çayhanesi",
+                        seat: "VIP zal",
+                        scene: "terrace"
+                    }
+                },
+                conditions: {
+                    weekend: {
+                        btn: "🔥 Hafta Sonu Yoğunluğu",
+                        badge: "%94 Dolu",
+                        left: "Sadece 2 özel loca kaldı!",
+                        percent: 94,
+                        advice: "Cumartesi ve pazar akşamları çayhane locaları ve restoran salonları 3 saat önceden dolmaktadır. En az 1 gün önceden rezervasyon önerilir!"
+                    },
+                    family: {
+                        btn: "👨‍👩‍👧‍👦 Aile Akşam Yemeği",
+                        badge: "%86 Dolu",
+                        left: "4 aile masası kaldı",
+                        percent: 86,
+                        advice: "18:30 - 21:00 saatleri arasında aile localarına talep yüksektir. Sakin bir köşe ve mama sandalyesi için önceden yer ayırtın."
+                    },
+                    business: {
+                        btn: "💼 İş Toplantısı",
+                        badge: "%72 Dolu",
+                        left: "Pencere kenarı ve VIP'de 5 yer",
+                        percent: 72,
+                        advice: "Öğle saatlerinde (12:30–14:30) kafelerde sessiz bir masa bulmak zordur. Görüşmeleriniz için masanızı önceden ayırtın."
+                    },
+                    romantic: {
+                        btn: "🕯️ Romantik Akşam",
+                        badge: "%91 Dolu",
+                        left: "Terasta son 1 özel masa",
+                        percent: 91,
+                        advice: "Manzaralı ve mum ışıklı özel masalar sınırlı sayıdadır. Özel masa süslemesi için önceden rezervasyon yapın."
+                    }
+                },
+                prompts: {
+                    p1: "Restoran, çayhane ve kafe müşterileri için Instagram ve Telegram'da paylaşılacak kısa ve etkileyici bir tanıtım metni yaz. Ana fikir: hafta sonları ve akşam saatlerinde boş yerler hızla tükeniyor, bu nedenle sıra beklememek ve sevdiğiniz lezzetlerin tadını çıkarmak için masanızı önceden ayırtmalısınız. Samimi ve misafirperver bir dil kullan.",
+                    p2: "Restoran ve çayhane rezervasyon uygulaması için 3 farklı kısa bildirim (push-notification) metni yaz. Ana mesaj: 'Yerlerimiz sınırlıdır, sıra beklememek için masanızı önceden ayırtın.' Her mesaj en fazla 12-15 kelimeden oluşsun.",
+                    p3: "[Şehir/İlçe] bölgesindeki bir restoran veya çayhane yönetimine, [Tarih] tarihinde saat [Saat] için [Kişi Sayısı] kişilik yer ayırtmak üzere gönderilecek nazik ve resmi bir mesaj yaz. Ana salonda yer yoksa loca veya alternatif bölüm sorusunu da ekle.",
+                    p4: "A cozy, bustling modern Uzbek chaikhana and luxury restaurant interior in the evening, warm golden lantern lighting, full of happy guests, with a stylish wooden 'RESERVED' sign on an empty foreground table. 3D photorealistic render, inviting atmosphere, 8k.",
+                    p5: "[Şehir/İlçe] bölgesindeki çayhaneleri 4 kriterle karşılaştır: 1) Hangisi iyi (ortam ve servis), 2) Hangisi ucuz (bütçe/hesap), 3) Hangisinin yemekleri daha iyi (pilav, kebap, cız-bız), 4) Hangisi popüler. Sonunda akşam yer kalmaması için ne zaman ve nasıl erken rezervasyon yapılması gerektiğini belirt."
+                },
+                ads: {
+                    universal: (phone, tg) => `En sevdiğiniz lezzetlerin tadını kapıda sıra bekleyerek kaçırmayın! ✨\n\nAkşam saatlerinde ve hafta sonlarında mekanımız dolup taşıyor, boş masalar göz açıp kapayıncaya kadar tükeniyor. Sevdiklerinizle hiçbir aksaklık yaşamadan keyifli vakit geçirmeniz için yerinizi önceden ayırtmanızı öneririz.\n\nSizi her zaman güler yüz ve sıcacık lezzetlerle bekliyoruz! 🍽️☕️\n\n📞 Rezervasyon için: ${phone}\n📩 Telegram üzerinden: ${tg}`,
+                    chaikhana: (phone, addr) => `Akşam sohbetleri ve eşsiz lezzetler için en güzel köşe sizi bekliyor! 🥘🫖\n\nDostlarla ve aileyle akşam buluşmaları hız kesmeden devam ediyor! Bu nedenle akşam saatleri ve hafta sonlarında özel localarımızda boş yer kalmıyor. Geldiğinizde yer aramamak için ziyaretinizi önceden planlayın.\n\nSiz gelene kadar soframızı hazırlayıp çayımızı demlemiş olacağız! 😊\n\n☎️ Ön rezervasyon: ${phone}\n📍 Adres: ${addr}`,
+                    stories: (phone, tg) => `Bu akşam nereye gideceğinizi planladınız mı? 🥂✨\n\nHafta sonları ve akşam saatlerinde boş masalarımız hızla doluyor. Sıra beklememek ve en rahat köşeyi kapmak için hemen yerinizi ayırtın!\n\n👉 Rezervasyon: ${phone} veya Direct/Telegram'dan (${tg}) yazın.`
+                },
+                bookingTemplate: (vName, vType, city, date, time, guests, seat) =>
+                    `Merhaba! ${city} bölgesindeki "${vName}" (${vType}) mekanınızda ${date} tarihinde saat ${time} için ${guests} kişilik yer (${seat}) önceden ayırtmak istiyoruz. Müsaitliğiniz var mı? Şimdiden teşekkürler!`
+            }
+        };
+
+        // ==========================================
+        // 2. UI INTERACTIONS & DILEMMA ENGINE
+        // ==========================================
+        function selectDilemma(key) {
+            currentDilemma = key;
+            const d = i18n[currentLang].dilemmas[key];
+
+            document.querySelectorAll('.dil-tab-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('bg-slate-900/80', 'text-slate-300', 'border', 'border-white/10');
+            });
+            const activeTab = document.getElementById(`dil-tab-${key}`);
+            if (activeTab) {
+                activeTab.classList.remove('bg-slate-900/80', 'text-slate-300', 'border-white/10');
+                activeTab.classList.add('bg-amber-500', 'text-slate-950');
+            }
+
+            document.getElementById('dil-active-tag').innerText = d.tag;
+            document.getElementById('dil-active-risk').innerText = d.risk;
+            document.getElementById('dil-active-question').innerText = d.question;
+            document.getElementById('dil-active-answer').innerText = d.answer;
+            document.getElementById('dil-checklist').innerHTML = d.points.map(p => `<p>${p}</p>`).join('');
+
+            // Highlight corresponding comparison card
+            ['best', 'cheap', 'food', 'popular'].forEach(item => {
+                const card = document.getElementById(`cmp-card-${item}`);
+                if (!card) return;
+                if (item === key) {
+                    card.classList.add('border-amber-400', 'ring-1', 'ring-amber-400/50');
+                    card.classList.remove('border-white/10');
+                } else {
+                    card.classList.remove('border-amber-400', 'ring-1', 'ring-amber-400/50');
+                    card.classList.add('border-white/10');
+                }
+            });
+        }
+
+        function applyDilemmaToBooking() {
+            const d = i18n[currentLang].dilemmas[currentDilemma];
+            selectVenuePreset(d.venue, 'Choyxona', d.seat, d.scene);
+        }
+
+        function copyDilemmaPrompt() {
+            const text = document.getElementById('prompt-text-5').innerText;
+            copyStringToClipboard(text);
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            const t = i18n[lang];
+
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('text-slate-300');
+            });
+            const activeBtn = document.getElementById(`lang-${lang}`);
+            activeBtn.classList.remove('text-slate-300');
+            activeBtn.classList.add('bg-amber-500', 'text-slate-950');
+
+            document.getElementById('nav-subtitle').innerText = t.navSubtitle;
+            document.getElementById('auto-label').innerText = t.autoLabel;
+            document.getElementById('hero-alert-badge').innerText = t.heroAlert;
+            document.getElementById('hero-title').innerHTML = t.heroTitle;
+            document.getElementById('hero-desc').innerText = t.heroDesc;
+            document.getElementById('stat-1').innerText = t.stat1;
+            document.getElementById('stat-2').innerText = t.stat2;
+            document.getElementById('stat-4').innerText = t.stat4;
+            document.getElementById('btn-book-now').innerText = t.btnBookNow;
+            document.getElementById('btn-open-smm').innerText = t.btnOpenSmm;
+            document.getElementById('btn-open-prompts').innerText = t.btnOpenPrompts;
+            if (document.getElementById('map-badge')) document.getElementById('map-badge').innerText = t.mapBadge;
+            if (document.getElementById('map-title')) document.getElementById('map-title').innerText = t.mapTitle;
+            if (document.getElementById('map-subtitle')) document.getElementById('map-subtitle').innerText = t.mapSubtitle;
+            if (document.getElementById('btn-detect-loc')) document.getElementById('btn-detect-loc').innerText = t.btnDetectLoc;
+            if (document.getElementById('btn-copy-loc')) document.getElementById('btn-copy-loc').innerText = t.btnCopyLoc;
+            if (document.getElementById('btn-use-loc')) document.getElementById('btn-use-loc').innerText = t.btnUseLoc;
+            if (document.getElementById('gps-status-label')) document.getElementById('gps-status-label').innerText = t.gpsStatusLabel;
+            if (document.getElementById('district-presets-label')) document.getElementById('district-presets-label').innerText = t.districtPresetsLabel;
+            document.getElementById('sim-header').innerHTML = `<i class="fa-solid fa-bolt"></i> ${t.simHeader}`;
+            document.getElementById('sim-condition-label').innerText = t.simCondLabel;
+            document.getElementById('sim-bar-label').innerText = t.simBarLabel;
+            document.getElementById('timer-label').innerHTML = `<i class="fa-regular fa-clock mr-1"></i> ${t.timerLabel}`;
+
+            document.getElementById('cond-weekend').innerText = t.conditions.weekend.btn;
+            document.getElementById('cond-family').innerText = t.conditions.family.btn;
+            document.getElementById('cond-business').innerText = t.conditions.business.btn;
+            document.getElementById('cond-romantic').innerText = t.conditions.romantic.btn;
+
+            document.getElementById('venues-title').innerText = t.venuesTitle;
+            document.getElementById('venues-subtitle').innerText = t.venuesSubtitle;
+
+            // Dilemma section translations
+            document.getElementById('dilemma-badge').innerText = t.dilemmaBadge;
+            document.getElementById('dilemma-title').innerText = t.dilemmaTitle;
+            document.getElementById('dilemma-subtitle').innerText = t.dilemmaSubtitle;
+            document.getElementById('dil-tab-best').innerText = t.dilTabBest;
+            document.getElementById('dil-tab-cheap').innerText = t.dilTabCheap;
+            document.getElementById('dil-tab-food').innerText = t.dilTabFood;
+            document.getElementById('dil-tab-popular').innerText = t.dilTabPopular;
+            document.getElementById('dil-btn-book').innerText = t.dilBtnBook;
+            document.getElementById('dil-btn-copy').innerText = t.dilBtnCopy;
+
+            document.getElementById('cmp-best-venue').innerText = t.cmpBestVenue;
+            document.getElementById('cmp-best-desc').innerText = t.cmpBestDesc;
+            document.getElementById('cmp-best-price').innerText = t.cmpBestPrice;
+            document.getElementById('cmp-cheap-venue').innerText = t.cmpCheapVenue;
+            document.getElementById('cmp-cheap-desc').innerText = t.cmpCheapDesc;
+            document.getElementById('cmp-cheap-price').innerText = t.cmpCheapPrice;
+            document.getElementById('cmp-food-venue').innerText = t.cmpFoodVenue;
+            document.getElementById('cmp-food-desc').innerText = t.cmpFoodDesc;
+            document.getElementById('cmp-food-price').innerText = t.cmpFoodPrice;
+            document.getElementById('cmp-popular-venue').innerText = t.cmpPopularVenue;
+            document.getElementById('cmp-popular-desc').innerText = t.cmpPopularDesc;
+            document.getElementById('cmp-popular-price').innerText = t.cmpPopularPrice;
+
+            document.getElementById('book-title').innerText = t.bookTitle;
+            document.getElementById('book-subtitle').innerText = t.bookSubtitle;
+            document.getElementById('lbl-venue-name').innerText = t.lblVenueName;
+            document.getElementById('lbl-venue').innerText = t.lblVenue;
+            document.getElementById('lbl-city').innerText = t.lblCity;
+            document.getElementById('lbl-date').innerText = t.lblDate;
+            document.getElementById('lbl-time').innerText = t.lblTime;
+            document.getElementById('lbl-guests').innerText = t.lblGuests;
+            document.getElementById('lbl-seat').innerText = t.lblSeat;
+            document.getElementById('btn-submit-book').innerText = t.btnSubmitBook;
+            document.getElementById('preview-badge').innerHTML = `<i class="fa-solid fa-crown mr-1"></i> ${t.previewBadge}`;
+            document.getElementById('preview-help').innerText = t.previewHelp;
+            document.getElementById('btn-copy-booking').innerText = t.btnCopyBooking;
+
+            document.getElementById('smm-badge').innerText = t.smmBadge;
+            document.getElementById('smm-section-title').innerText = t.smmSectionTitle;
+            document.getElementById('smm-section-subtitle').innerText = t.smmSectionSubtitle;
+            document.getElementById('lbl-ad-phone').innerText = t.lblAdPhone;
+            document.getElementById('lbl-ad-tg').innerText = t.lblAdTg;
+            document.getElementById('lbl-ad-addr').innerText = t.lblAdAddr;
+            document.getElementById('ad1-card-title').innerText = t.ad1CardTitle;
+            document.getElementById('ad2-card-title').innerText = t.ad2CardTitle;
+            document.getElementById('ad3-card-title').innerText = t.ad3CardTitle;
+            document.getElementById('tab-prompts-label').innerText = t.tabPromptsLabel;
+            document.getElementById('tab-smm-label').innerText = t.tabSmmLabel;
+
+            document.getElementById('studio-title').innerText = t.studioTitle;
+            document.getElementById('studio-subtitle').innerText = t.studioSubtitle;
+            document.getElementById('p1-title').innerText = t.p1Title;
+            document.getElementById('p2-title').innerText = t.p2Title;
+            document.getElementById('p3-title').innerText = t.p3Title;
+            document.getElementById('p4-title').innerText = t.p4Title;
+            document.getElementById('p5-title').innerText = t.p5Title;
+            document.getElementById('prompt-text-1').innerText = t.prompts.p1;
+            document.getElementById('prompt-text-2').innerText = t.prompts.p2;
+            document.getElementById('prompt-text-3').innerText = t.prompts.p3;
+            document.getElementById('prompt-text-4').innerText = t.prompts.p4;
+            document.getElementById('prompt-text-5').innerText = t.prompts.p5;
+
+            document.querySelectorAll('.copy-label').forEach(el => el.innerText = t.copyLabel);
+            document.querySelectorAll('.copy-ad-label').forEach(el => el.innerText = t.copyAdLabel);
+            document.getElementById('footer-text').innerText = t.footerText;
+            document.getElementById('active-scene-indicator').innerText = sceneNamesI18n[lang][currentTheme];
+
+            selectDilemma(currentDilemma);
+            selectCondition(currentCondition);
+            updateLiveBookingPreview();
+            updateAdTexts();
+        }
+
+        // ==========================================
+        // 2C. MAP & LOCATION ENGINE
+        // ==========================================
+        const mapSpots = [
+            {
+                name: "Rayhon Milliy Choyxonasi",
+                city: "Toshkent, Chilonzor",
+                address: "Toshkent sh., Chilonzor tumani, Bunyodkor shoh ko‘chasi, 18-uy",
+                coords: "41.2856° N, 69.2034° E",
+                dist: "~1.4 km",
+                vType: "Choyxona",
+                seat: "Alohida kabina",
+                scene: "chaikhana"
+            },
+            {
+                name: "Samarqand Darvoza Restorani",
+                city: "Toshkent, Yunusobod",
+                address: "Toshkent sh., Yunusobod tumani, Amir Temur shoh ko‘chasi, 42-uy",
+                coords: "41.3385° N, 69.2842° E",
+                dist: "~2.8 km",
+                vType: "Restoran",
+                seat: "VIP zal",
+                scene: "restaurant"
+            },
+            {
+                name: "Aroma Artisan Kafe",
+                city: "Toshkent, Mirobod",
+                address: "Toshkent sh., Mirobod tumani, Oybek ko‘chasi, 24-uy",
+                coords: "41.2994° N, 69.2681° E",
+                dist: "~1.9 km",
+                vType: "Kafe",
+                seat: "Deraza yonidagi stol",
+                scene: "cafe"
+            },
+            {
+                name: "Sky Lounge & Tungi Terrasa",
+                city: "Toshkent, Tashkent City",
+                address: "Toshkent sh., Shayxontohur tumani, Tashkent City Boulevard, 9-uy",
+                coords: "41.3136° N, 69.2478° E",
+                dist: "~2.2 km",
+                vType: "Restoran",
+                seat: "Ochiq terrasa",
+                scene: "terrace"
+            }
+        ];
+
+        let selectedMapSpotIdx = 0;
+        let detectedCoordsText = "41.2856° N, 69.2034° E (Toshkent)";
+
+        function focusMapSpot(idx) {
+            selectedMapSpotIdx = idx % mapSpots.length;
+            const spot = mapSpots[selectedMapSpotIdx];
+
+            document.getElementById('loc-spot-name').innerText = spot.name;
+            document.getElementById('loc-spot-address').innerText = spot.address;
+            document.getElementById('loc-spot-dist').innerText = spot.dist;
+            document.getElementById('map-coords-text').innerText = spot.coords;
+
+            for (let i = 0; i < mapSpots.length; i++) {
+                const ring = document.getElementById(`pin-ring-${i}`);
+                if (!ring) continue;
+                if (i === selectedMapSpotIdx) {
+                    ring.setAttribute('r', '22');
+                    ring.setAttribute('fill', 'rgba(251,191,36,0.42)');
+                } else {
+                    ring.setAttribute('r', '14');
+                    ring.setAttribute('fill', 'rgba(148,163,184,0.18)');
+                }
+            }
+        }
+
+        function detectUserLocation() {
+            const gpsResultEl = document.getElementById('gps-result-text');
+            const userPin = document.getElementById('user-location-pin');
+
+            if (!navigator.geolocation) {
+                detectedCoordsText = "Toshkent, Chilonzor (41.2856° N, 69.2034° E)";
+                gpsResultEl.innerText = detectedCoordsText;
+                if (userPin) userPin.classList.remove('hidden');
+                showToast("Lokatsiya", detectedCoordsText);
+                return;
+            }
+
+            gpsResultEl.innerText = "GPS koordinatalari aniqlanmoqda...";
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude.toFixed(4);
+                    const lng = pos.coords.longitude.toFixed(4);
+                    detectedCoordsText = `${lat}° N, ${lng}° E`;
+                    gpsResultEl.innerText = `GPS: ${detectedCoordsText}`;
+                    document.getElementById('map-coords-text').innerText = detectedCoordsText;
+                    if (userPin) userPin.classList.remove('hidden');
+                    showToast(i18n[currentLang].toastTitle, `GPS: ${detectedCoordsText}`);
+                },
+                () => {
+                    detectedCoordsText = "Toshkent, Chilonzor (41.2856° N, 69.2034° E)";
+                    gpsResultEl.innerText = detectedCoordsText;
+                    if (userPin) userPin.classList.remove('hidden');
+                    showToast(i18n[currentLang].toastTitle, detectedCoordsText);
+                },
+                { timeout: 6000 }
+            );
+        }
+
+        function applySelectedSpotToBookingAndAd() {
+            const spot = mapSpots[selectedMapSpotIdx];
+            const cityInput = document.getElementById('inp-city');
+            const addrInput = document.getElementById('ad-addr-input');
+
+            if (cityInput) cityInput.value = spot.city;
+            if (addrInput) addrInput.value = spot.address;
+
+            selectVenuePreset(spot.name, spot.vType, spot.seat, spot.scene);
+            updateAdTexts();
+            showToast(i18n[currentLang].toastTitle, `${spot.name} — ${spot.city}`);
+        }
+
+        function copyCurrentLocationInfo() {
+            const spot = mapSpots[selectedMapSpotIdx];
+            const info = `${spot.name} — ${spot.address} (${spot.coords})`;
+            copyStringToClipboard(info);
+        }
+
+        // ==========================================
+        // 3. DYNAMIC 3D BACKGROUND ENGINE (5 SCENES)
+        // ==========================================
+        let scene, camera, renderer, objectsGroup, ambientLight, pointLight1, pointLight2;
+        const themes = ['chaikhana', 'restaurant', 'cafe', 'terrace', 'vip'];
+        let currentTheme = 'chaikhana';
+        let isAutoCycling = true;
+        let autoCycleInterval = null;
+        let mouseX = 0, mouseY = 0;
+
+        function init3D() {
+            const canvas = document.getElementById('bg-canvas');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 150);
+            camera.position.z = 22;
+
+            renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambientLight);
+
+            pointLight1 = new THREE.PointLight(0xf59e0b, 1.8, 70);
+            pointLight1.position.set(12, 12, 18);
+            scene.add(pointLight1);
+
+            pointLight2 = new THREE.PointLight(0xea580c, 1.4, 70);
+            pointLight2.position.set(-14, -10, 14);
+            scene.add(pointLight2);
+
+            objectsGroup = new THREE.Group();
+            scene.add(objectsGroup);
+
+            window.addEventListener('resize', () => {
+                if (!camera || !renderer) return;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function applyAtmosphereGradient(themeName) {
+            const atm = document.getElementById('dynamic-atmosphere');
+            if (atm && sceneAtmospheres[themeName]) {
+                atm.style.background = sceneAtmospheres[themeName];
+            }
+        }
+
+        function shuffleBackgroundNow() {
+            const candidates = themes.filter(t => t !== currentTheme);
+            const randomNext = candidates[Math.floor(Math.random() * candidates.length)];
+            set3DTheme(randomNext, false);
+        }
+
+        function set3DTheme(themeName, manualClick = false) {
+            currentTheme = themeName;
+            applyAtmosphereGradient(themeName);
+
+            document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold'));
+            document.querySelectorAll('.m-theme-btn').forEach(b => b.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold'));
+
+            const dBtn = document.getElementById(`theme-btn-${themeName}`);
+            const mBtn = document.getElementById(`m-theme-btn-${themeName}`);
+            if (dBtn) dBtn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+            if (mBtn) mBtn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+
+            const indicator = document.getElementById('active-scene-indicator');
+            if (indicator) indicator.innerText = sceneNamesI18n[currentLang][themeName];
+
+            if (manualClick && isAutoCycling) {
+                startAutoCycleTimer();
+            }
+
+            if (!scene) return;
+
+            while (objectsGroup.children.length > 0) {
+                objectsGroup.remove(objectsGroup.children[0]);
+            }
+
+            if (themeName === 'chaikhana') {
+                pointLight1.color.setHex(0xf59e0b);
+                pointLight2.color.setHex(0xea580c);
+
+                const lanternGeo = new THREE.OctahedronGeometry(1.15, 0);
+                const lanternMat = new THREE.MeshStandardMaterial({
+                    color: 0xfbbf24,
+                    emissive: 0xd97706,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.25,
+                    metalness: 0.75,
+                    wireframe: false
+                });
+
+                for (let i = 0; i < 24; i++) {
+                    const mesh = new THREE.Mesh(lanternGeo, lanternMat);
+                    const baseY = (Math.random() - 0.5) * 20;
+                    mesh.position.set((Math.random() - 0.5) * 38, baseY, (Math.random() - 0.5) * 24);
+                    const s = 0.55 + Math.random() * 0.9;
+                    mesh.scale.set(s, s * 1.25, s);
+                    mesh.userData = {
+                        baseY,
+                        rotSpeedX: 0.004,
+                        rotSpeedY: 0.012,
+                        floatOffset: Math.random() * Math.PI * 2
+                    };
+                    objectsGroup.add(mesh);
+                }
+            } else if (themeName === 'restaurant') {
+                pointLight1.color.setHex(0x10b981);
+                pointLight2.color.setHex(0xfbbf24);
+
+                const gemGeo = new THREE.IcosahedronGeometry(1.0, 0);
+                const gemMat = new THREE.MeshStandardMaterial({
+                    color: 0x34d399,
+                    emissive: 0x059669,
+                    emissiveIntensity: 0.35,
+                    roughness: 0.15,
+                    metalness: 0.85,
+                    wireframe: true
+                });
+
+                for (let i = 0; i < 26; i++) {
+                    const mesh = new THREE.Mesh(gemGeo, gemMat);
+                    const baseY = (Math.random() - 0.5) * 20;
+                    mesh.position.set((Math.random() - 0.5) * 38, baseY, (Math.random() - 0.5) * 24);
+                    const s = 0.6 + Math.random() * 1.1;
+                    mesh.scale.set(s, s, s);
+                    mesh.userData = {
+                        baseY,
+                        rotSpeedX: 0.008,
+                        rotSpeedY: 0.008,
+                        floatOffset: Math.random() * Math.PI * 2
+                    };
+                    objectsGroup.add(mesh);
+                }
+            } else if (themeName === 'cafe') {
+                pointLight1.color.setHex(0x38bdf8);
+                pointLight2.color.setHex(0xd97706);
+
+                const ringGeo = new THREE.TorusGeometry(0.95, 0.28, 12, 28);
+                const ringMat = new THREE.MeshStandardMaterial({
+                    color: 0xf59e0b,
+                    emissive: 0x78350f,
+                    emissiveIntensity: 0.4,
+                    roughness: 0.4,
+                    metalness: 0.5
+                });
+
+                for (let i = 0; i < 22; i++) {
+                    const mesh = new THREE.Mesh(ringGeo, ringMat);
+                    const baseY = (Math.random() - 0.5) * 20;
+                    mesh.position.set((Math.random() - 0.5) * 38, baseY, (Math.random() - 0.5) * 24);
+                    const s = 0.5 + Math.random() * 0.85;
+                    mesh.scale.set(s, s, s);
+                    mesh.userData = {
+                        baseY,
+                        rotSpeedX: 0.012,
+                        rotSpeedY: 0.007,
+                        floatOffset: Math.random() * Math.PI * 2
+                    };
+                    objectsGroup.add(mesh);
+                }
+            } else if (themeName === 'terrace') {
+                pointLight1.color.setHex(0xa855f7);
+                pointLight2.color.setHex(0x38bdf8);
+
+                const starGeo = new THREE.BufferGeometry();
+                const starCount = 450;
+                const positions = new Float32Array(starCount * 3);
+                for (let i = 0; i < starCount * 3; i++) {
+                    positions[i] = (Math.random() - 0.5) * 65;
+                }
+                starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const starMat = new THREE.PointsMaterial({
+                    color: 0xf8fafc,
+                    size: 0.22,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const stars = new THREE.Points(starGeo, starMat);
+                stars.userData = { baseY: 0, rotSpeedX: 0.0004, rotSpeedY: 0.0012, floatOffset: 0 };
+                objectsGroup.add(stars);
+            } else if (themeName === 'vip') {
+                pointLight1.color.setHex(0xf43f5e);
+                pointLight2.color.setHex(0xfbbf24);
+
+                const crownGeo = new THREE.ConeGeometry(1.1, 1.8, 6);
+                const crownMat = new THREE.MeshStandardMaterial({
+                    color: 0xfb7185,
+                    emissive: 0xbe123c,
+                    emissiveIntensity: 0.35,
+                    roughness: 0.2,
+                    metalness: 0.8,
+                    wireframe: false
+                });
+
+                for (let i = 0; i < 22; i++) {
+                    const mesh = new THREE.Mesh(crownGeo, crownMat);
+                    const baseY = (Math.random() - 0.5) * 20;
+                    mesh.position.set((Math.random() - 0.5) * 38, baseY, (Math.random() - 0.5) * 24);
+                    const s = 0.55 + Math.random() * 0.95;
+                    mesh.scale.set(s, s, s);
+                    mesh.userData = {
+                        baseY,
+                        rotSpeedX: 0.006,
+                        rotSpeedY: 0.014,
+                        floatOffset: Math.random() * Math.PI * 2
+                    };
+                    objectsGroup.add(mesh);
+                }
+            }
+        }
+
+        function startAutoCycleTimer() {
+            if (autoCycleInterval) clearInterval(autoCycleInterval);
+            autoCycleInterval = setInterval(() => {
+                if (!isAutoCycling) return;
+                const nextIdx = (themes.indexOf(currentTheme) + 1) % themes.length;
+                set3DTheme(themes[nextIdx], false);
+            }, 8500);
+        }
+
+        function toggleAutoCycle() {
+            isAutoCycling = !isAutoCycling;
+            updateAutoButtonVisuals();
+            if (isAutoCycling) {
+                startAutoCycleTimer();
+            } else if (autoCycleInterval) {
+                clearInterval(autoCycleInterval);
+            }
+        }
+
+        function updateAutoButtonVisuals() {
+            const btn = document.getElementById('auto-cycle-btn');
+            const mBtn = document.getElementById('m-auto-cycle-btn');
+            if (isAutoCycling) {
+                btn.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition";
+                btn.innerHTML = `<i class="fa-solid fa-rotate fa-spin"></i> <span id="auto-label">${i18n[currentLang].autoLabel}</span>`;
+                mBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0";
+            } else {
+                btn.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 border border-white/10 flex items-center gap-1.5 transition";
+                btn.innerHTML = `<i class="fa-solid fa-pause"></i> <span id="auto-label">${i18n[currentLang].autoLabel}</span>`;
+                mBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-400 border border-white/10 shrink-0";
+            }
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const time = Date.now() * 0.001;
+
+            if (objectsGroup) {
+                objectsGroup.rotation.y += (mouseX * 0.28 - objectsGroup.rotation.y) * 0.04;
+                objectsGroup.rotation.x += (-mouseY * 0.2 - objectsGroup.rotation.x) * 0.04;
+
+                objectsGroup.children.forEach(child => {
+                    if (child.userData && child.userData.rotSpeedX !== undefined) {
+                        child.rotation.x += child.userData.rotSpeedX;
+                        child.rotation.y += child.userData.rotSpeedY;
+                        child.position.y = child.userData.baseY + Math.sin(time + child.userData.floatOffset) * 1.15;
+                    }
+                });
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        window.onload = function () {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('inp-date').value = tomorrow.toISOString().split('T')[0];
+
+            init3D();
+
+            // Randomly pick a 3D scene on every page load for an exciting first impression
+            const initialRandomTheme = themes[Math.floor(Math.random() * themes.length)];
+            set3DTheme(initialRandomTheme, false);
+            startAutoCycleTimer();
+
+            animate3D();
+            changeLanguage('uz');
+            selectDilemma('best');
+            focusMapSpot(0);
+
+            // Start live social proof popups
+            setTimeout(triggerSocialProof, 3000);
+            setInterval(triggerSocialProof, 11000);
+        };
+    </script>
+</body>
+</html>
